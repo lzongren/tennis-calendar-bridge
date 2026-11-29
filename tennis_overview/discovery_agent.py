@@ -720,6 +720,8 @@ class ResearchState:
             if groups
             else set(self.unattempted_navigation_ids())
         )
+        if clinic := self.paired_clinic_id():
+            priority.add(clinic)
         return tuple(sorted(priority | pending_details | self.pending_clinic_downloads()))
 
     def pending_clinic_downloads(self) -> set[str]:
@@ -739,16 +741,23 @@ class ResearchState:
         )
 
     def paired_clinic_id(self) -> str | None:
-        for group in self.unattempted_search_groups():
-            urls = {sid: urlsplit(self.registry[sid].url) for sid in group}
-            roots = {
-                u.netloc for u in urls.values() if u.netloc and u.path in {"", "/"} and not u.query
-            }
-            clinics = [
-                sid for sid, u in urls.items() if u.netloc in roots and adult_clinic_path(u.path)
-            ]
-            if len(clinics) == 1:
-                return clinics[0]
+        # Overlapping searches may put a homepage and its course page in different
+        # coverage groups. Preserve discovery order and cap this preference per run.
+        roots = set()
+        clinics: dict[str, set[str]] = {}
+        for search in self.searches.values():
+            for ref in search.sources:
+                u = urlsplit(ref.url)
+                if u.path in {"", "/"} and not u.query:
+                    roots.add(u.netloc)
+                elif adult_clinic_path(u.path):
+                    clinics.setdefault(u.netloc, set()).add(ref.id)
+        pairs = [
+            next(iter(ids)) for host, ids in clinics.items() if host in roots and len(ids) == 1
+        ]
+        for sid in pairs[:2]:
+            if sid not in self.documents and sid not in self.failed_sources:
+                return sid
         return None
 
     async def advance_required_reads(self) -> list[dict[str, object]]:

@@ -102,9 +102,9 @@ def test_published_attachment_read_before_another_unattempted_search_group():
 
         def search(city, level, year, focus):
             urls = (
-                ["https://club.example.org/", clinic]
+                [clinic, "https://another.example.org/overview"]
                 if focus == "overview"
-                else ["https://another.example.org/", "https://another.example.org/lessons"]
+                else ["https://club.example.org/", "https://another.example.org/lessons"]
             )
             return [{"url": u, "title": "Tennis club"} for u in urls]
 
@@ -124,5 +124,35 @@ def test_published_attachment_read_before_another_unattempted_search_group():
         assert state.read_attempts == 2
         assert state.unattempted_search_groups()
         assert not state.documents[identity(PDF)].records
+
+    asyncio.run(scenario())
+
+
+def test_clinic_preference_is_bounded_across_publishers():
+    async def scenario():
+        hosts = [f"https://club{i}.example.org" for i in range(3)]
+        rows = [
+            {"url": host + path, "title": "Tennis program"}
+            for host in hosts
+            for path in ("/", "/adult-clinics")
+        ]
+        reader = AsyncMock(
+            side_effect=lambda u: page_from_html(u, b"<p>Public tennis program information.</p>")
+        )
+        backend = PublicSourceBackend(
+            Mock(extract=AsyncMock(return_value=())),
+            reader=reader,
+            searcher=AsyncMock(return_value=rows),
+        )
+        request = DiscoveryRequest(
+            city="Example City", level="3.0", start=date(2030, 1, 1), timezone="UTC"
+        )
+        state = ResearchState(request, backend, DiscoveryLimits())
+        await state.search_required()
+        await state.advance_required_reads()
+        assert [c.args[0] for c in reader.await_args_list] == [
+            h + "/adult-clinics" for h in hosts[:2]
+        ]
+        assert not state.paired_clinic_id()
 
     asyncio.run(scenario())
