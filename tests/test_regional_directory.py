@@ -85,13 +85,12 @@ def test_directory_expansion_uses_city_distance_and_observed_slugs() -> None:
     "heading, last, expected",
     [
         ("48+ upcoming programs", "2030-06-11", True),
-        ("48+ upcoming programs", "2030-06-12", False),
+        ("48+ upcoming programs", "2030-06-12", True),
+        ("48+ programs", "2030-06-12", False),
         ("1 upcoming program", "2030-06-11", False),
     ],
 )
-def test_only_publisher_capped_listing_ending_by_requested_day_triggers_lookup(
-    heading, last, expected
-):
+def test_capped_listing_dates_trigger_venue_lookup(heading, last, expected):
     cutoff = []
 
     def read(url):

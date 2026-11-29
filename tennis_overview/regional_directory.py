@@ -149,6 +149,7 @@ def regional_courses(
         seen: set[str] = set()
         clubs = {club for town, _, club in venues if town == slug}
         within_rank: dict[int, int] = defaultdict(int)
+        visible_days: list[date] = []
         while listing and listing not in seen and len(seen) < MAX_PAGES_PER_TOWN:
             seen.add(listing)
             try:
@@ -163,15 +164,17 @@ def regional_courses(
             # The publisher's "N+ upcoming programs" means this is a capped list,
             # not an assertion that the remaining hours of its last day are empty.
             if cutoffs is not None and heading and re.search(r"\b\d+\+", heading.get_text()):
-                days = []
                 for stamp in page.select("article time[datetime]"):
                     try:
-                        days.append(datetime.fromisoformat(str(stamp["datetime"])).date())
+                        visible_days.append(datetime.fromisoformat(str(stamp["datetime"])).date())
                     except ValueError:
                         continue
                 if (
-                    days
-                    and max(days) <= day
+                    visible_days
+                    and (
+                        max(visible_days) <= day
+                        or ("upcoming" in heading.get_text().casefold() and day < min(visible_days))
+                    )
                     and (not following or following in seen or len(seen) >= MAX_PAGES_PER_TOWN)
                 ):
                     for club in sorted(clubs):

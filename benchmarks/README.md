@@ -382,7 +382,7 @@ not “sold out.” An empty or unavailable regional directory falls back to web
 Keep the reference URL out of the live runner; use it only in the separate scorer.
 
 If the publisher marks the listing as capped and its last visible day is on or
-before the requested date, the tool searches up to two listed operators by name,
+before the requested date (or a capped upcoming listing starts after it), the tool searches up to two listed operators by name,
 town and date. A matching branded site can supply weekday/time/title rows. The
 existing optional private browser renders a first-party schedule when its HTML
 is just a shell; this path never asks it to render a registration portal. For
