@@ -241,6 +241,14 @@ def test_undated_only_result_is_visible_without_a_spurious_calendar(width):
             page.get_by_role("heading", name="Published weekly times · Confirm dates")
         ).to_be_visible()
         expect(page.locator("#datedView")).to_be_hidden()
+        page.evaluate("""() => renderGuide({
+            start:'2026-10-25',end:'2026-10-31',timezone:'America/Los_Angeles',options:[
+            {date:'2026-10-25',start:'13:00',end:'14:00',title:'Finished clinic',venue:'Club',basis:'weekly',url:'https://club.example.org/',price:'$20'},
+            {date:'2026-10-26',start:'18:00',end:'19:00',title:'Monday clinic',venue:'Club',basis:'listed',url:'https://club.example.org/',price:'$20'}
+        ]})""")
+        expect(page.locator("#guideRows")).to_contain_text("No remaining options found")
+        expect(page.locator("#guideRows")).not_to_contain_text("Finished clinic")
+        expect(page.locator("#guideRows")).to_contain_text("Monday clinic")
         item = page.locator("#pending article")
         expect(item).to_contain_text(course["price"])
         expect(item).not_to_contain_text("spots left")

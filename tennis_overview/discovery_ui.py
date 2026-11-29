@@ -40,7 +40,7 @@ dialog{width:min(560px,calc(100% - 28px));border:1px solid #cbd5ce;border-radius
 @media(max-width:760px){main{padding-right:14px;padding-left:14px}header h1{font-size:24px}.week{display:block;min-height:0;border:0;background:transparent}.week .day{border:0;padding:12px 0}.week .day:has(.empty){display:none}.week .course{background:white;border:1px solid #d3ddd5;border-left:3px solid #0e7c66}.list .course{display:block}.toolbar{gap:8px;padding:14px 0}.range{min-width:0;flex:1;font-size:15px}.segment{display:none}.toolbar select{max-width:none}.toolbar .spacer{display:none}header{gap:8px}header a{font-size:14px}.course{padding:12px}#status{line-height:1.6}}
 @media(max-width:760px){#locations{flex:1 0 100%;width:100%;max-width:100%}}
 #guide table{width:100%;border-collapse:collapse;background:white}#guide th,#guide td{text-align:left;padding:10px 12px;border-bottom:1px solid #d3ddd5;overflow-wrap:anywhere}#guide th{font-size:13px;color:#59675f}#guide td small{display:block;color:#59675f;margin-top:4px}
-@media(max-width:760px){#guide thead{position:absolute;clip-path:inset(50%)}#guide tbody,#guide table{display:block}#guide tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);padding:8px;border-bottom:1px solid #d3ddd5}#guide td{border:0;padding:5px}#guide td:nth-child(3){grid-column:2}#guide td:last-child{grid-row:2;grid-column:1}}
+@media(max-width:760px){#guide thead{position:absolute;clip-path:inset(50%)}#guide tbody,#guide table{display:block}#guide tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);padding:8px;border-bottom:1px solid #d3ddd5}#guide td{border:0;padding:5px}#guide td:nth-child(3){grid-column:2}#guide td:nth-child(4){grid-row:2;grid-column:1}}
 </style></head><body><main>
 <header><h1>Find Courses</h1><nav><a href="__HOME__walls">Practice walls</a> · <a href="__HOME__">My schedule</a></nav></header>
 <div class="toolbar"><select id="locations" aria-label="Saved location"></select><button id="add" class="primary">Add location</button><span class="spacer"></span><button id="refresh">Refresh</button><button id="remove">Remove</button></div>
@@ -70,13 +70,15 @@ function renderGuide(guide){
  $('guideSummary').textContent=[monthDay(dayDate(guide.start))+' – '+monthDay(dayDate(guide.end)),current()?.level,guide.timezone,'Partial coverage; confirm guest access with the venue.'].filter(Boolean).join(' · ');
  const labels={weekly:'Weekly timetable · Confirm date',listed:'Directory listing',inferred:'Inferred year · Confirm date',dated:'Published session'};
  const clock=s=>new Date('2000-01-01T'+s+':00Z').toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'});
+ const today=localDay(),now=new Intl.DateTimeFormat('en-GB',{timeZone:guide.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
  for(let i=0;i<7;i++){
   const day=dayDate(guide.start);day.setUTCDate(day.getUTCDate()+i);
-  const label=day.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}),options=guide.options.filter(o=>o.date===dayKey(day));
-  if(!options.length){const tr=document.createElement('tr'),msg=text('td','No options found in checked sources.','small muted');msg.colSpan=3;tr.append(text('td',label),msg);body.append(tr)}
+  const key=dayKey(day),label=day.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}),options=guide.options.filter(o=>o.date===key && !(key===today && o.end && o.end<=now));
+  if(!options.length){const tr=document.createElement('tr'),msg=text('td',key===today?'No remaining options found in checked sources.':'No options found in checked sources.','small muted');msg.colSpan=3;tr.append(text('td',label),msg);body.append(tr)}
   for(const o of options){
   const tr=document.createElement('tr'),when=text('td',label);
   when.append(text('small',clock(o.start)+(o.end?' – '+clock(o.end):'')));
+  if(key===today && o.start<=now && !o.end)when.append(text('small','Started · End not published'));
   const course=document.createElement('td');course.append(link(o.title,o.url),text('small',o.level||'Confirm level'));
   const venue=text('td',o.venue);venue.append(text('small',labels[o.basis]||'Confirm date'));
   if(o.access && o.access!=='Not verified')venue.append(text('small',o.access));

@@ -5,6 +5,15 @@ club pages for a saved location, extracts course information using a private loc
 model, and displays source-backed sessions in a four-week calendar. Suggestions never
 become reservations or enter the personal iCalendar feed automatically.
 
+With the experimental agent enabled, Discover also compares the first seven
+local dates in a weekly course guide. Each class links to the detail, program
+page, or timetable that supports it. A directory listing can be useful even if
+the venue does not publish a numeric rating. Weekly times are marked **Confirm
+date**; they do not establish that a class runs on a holiday or still has space.
+Only a matching dated detail can supply guest checkout and remaining seats.
+Resident/non-resident rates and approval requirements stay separate from
+membership or availability claims. No guide row books a place.
+
 ## Architecture
 
 ```text

@@ -583,6 +583,48 @@ class PublicSourceBackend:
             source.failure_reason = error.reason
             raise
 
+    async def finish_result(self, run: DiscoveryRun, request: DiscoveryRequest) -> dict[str, Any]:
+        """Enrich a bounded number of already published guide links, not planner evidence."""
+        report = self.result(run, request)
+        attempted = {
+            event_path(source.url)
+            for source in self.sources.values()
+            if source.status != "not_read" or source.page
+        }
+        attempted.update(
+            event_path(self.sources[e.source_id].url)
+            for e in run.audit
+            if e.source_id in self.sources and e.outcome == "unavailable"
+        )
+        links = []
+        for row in report["weekly_guide"]["options"]:
+            path = event_path(row["url"])
+            if row["basis"] == "listed" and path and path not in attempted:
+                links.append(row["url"])
+                attempted.add(path)
+            if len(links) == 6:
+                break
+
+        async def inspect(url: str) -> Page | None:
+            try:
+                page = await read_public_document(url, timeout=8)
+            except SourceUnavailable:
+                return None
+            return page if event_path(page.url) == event_path(url) else None
+
+        if links:
+            pages = await asyncio.gather(*(inspect(url) for url in links))
+            observed = tuple(s.page for s in self.sources.values() if s.page)
+            report["weekly_guide"] = weekly_guide(
+                request.start,
+                request.timezone,
+                request.level,
+                self.week_listings,
+                report["courses"],
+                observed + tuple(p for p in pages if p),
+            )
+        return report
+
     def result(self, run: DiscoveryRun, request: DiscoveryRequest) -> dict[str, Any]:
         # Tool deadlines cancel adapter coroutines before they can record a failure.
         unavailable = {event.source_id for event in run.audit if event.outcome == "unavailable"}

@@ -3,6 +3,7 @@
 import argparse
 import html
 import json
+from datetime import datetime
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -39,6 +40,7 @@ def main() -> None:
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
         page = browser.new_page(locale="en-US")
+        page.clock.install(time=datetime.fromisoformat(report["checked_at"]))
         page.route(
             "**/*",
             lambda r: (

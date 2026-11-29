@@ -425,6 +425,9 @@ adult program of up to two venues missing from the week's catalog. It does not
 enumerate every club in a metro or treat a failed search as an empty market.
 Keep independent evidence for the exact-occurrence scorer; aggregate guide
 counts do not pass a booking, price, or seat-count acceptance test.
+After the model run finishes, the guide may inspect up to six already-listed
+public event links that were not read or denied during the run. These reads
+enrich guide rows only, not the planner's audit or the strict occurrence scorer.
 
 To preview an already saved anonymous run, install the dev dependencies and
 Playwright Chromium, then run:

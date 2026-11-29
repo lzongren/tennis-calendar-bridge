@@ -1,11 +1,52 @@
 from datetime import date
 import asyncio
 from unittest.mock import AsyncMock
+from unittest.mock import Mock
 
 from tennis_overview.player_event import PlayerEvent
 from tennis_overview.public_web import Page, PageLink
 from tennis_overview.weekly_guide import operator_slots, weekly_guide
 from tennis_overview.public_documents import weekly_operator
+from tennis_overview.discovery_agent import DiscoveryRun, DiscoveryRequest, SourceUnavailable
+from tennis_overview.discovery_sources import PublicSourceBackend
+
+
+def test_detail_enrichment_is_bounded_and_does_not_retry_denied_sources(monkeypatch):
+    backend = PublicSourceBackend(Mock())
+    base = "https://courtreserve.com/players/events/e-"
+    denied = backend.register(base + "0", "Adult clinic", 0)
+    assert denied
+    backend.sources[denied.id].status = "unavailable"
+    backend.week_listings = [
+        dict(
+            title="Adult clinic",
+            url=base + str(i),
+            venue="Example Club",
+            date="2030-06-11",
+            start="10:00",
+            basis="listed",
+            price="$20",
+        )
+        for i in range(10)
+    ]
+    read = AsyncMock(side_effect=SourceUnavailable())
+    monkeypatch.setattr("tennis_overview.discovery_sources.read_public_document", read)
+    request = DiscoveryRequest(
+        city="Example City", timezone="UTC", start=date(2030, 6, 11), level="3.5"
+    )
+    run = DiscoveryRun(
+        sessions=(),
+        sources=(),
+        searched_cities=(),
+        audit=(),
+        partial=True,
+        model_requests=0,
+        tool_calls=0,
+    )
+    report = asyncio.run(backend.finish_result(run, request))
+    assert [c.args[0] for c in read.await_args_list] == [base + str(i) for i in range(1, 7)]
+    assert not report["courses"] and len(report["weekly_guide"]["options"]) == 10
+    assert all("spots" not in o for o in report["weekly_guide"]["options"])
 
 
 def test_missing_directory_venue_follows_only_observed_first_party_adult_program(monkeypatch):
