@@ -47,7 +47,7 @@ def venue_query(
         ]
         if variant == "brave_broad":
             return f"{venue} {place} {validate_search_subject(title)} {requested:%b %d %Y} {times[0]} tennis"
-        return f'site:courtreserve.com/players/events {validate_search_subject(title)} "{venue}" {requested:%A %b %d} {times[0]} {times[1]}'
+        return f'site:courtreserve.com/players/events {validate_search_subject(title)} "{venue}" {requested:%A %b %d %Y} {times[0]} {times[1]}'
     if variant == "dated" and title:
         # Do not quote normalized course words as an exact phrase: normalization
         # may have removed punctuation from the publisher's title.
@@ -176,12 +176,19 @@ async def venue_details(
                 trace("venue_series_link", portals[0])
             candidates = list(direct)
 
-            def relevance(row: dict[str, str]) -> tuple[bool, bool, bool]:
+            def relevance(row: dict[str, str]) -> tuple[bool, ...]:
                 text = row.get("title", "") + " " + row.get("snippet", "")
                 label = " ".join(re.findall(r"\w+", text.casefold()))
                 course = search_subject(title).casefold() in label
                 venue = club.casefold() in label or town.casefold() in label
-                return not (course and venue), not course, not venue
+                # Repeated classes often share the same title and venue. Rank dated
+                # snippets before spending reads, but never use them as evidence.
+                date_labels = (day.isoformat(), f"{day:%b} {day.day}", f"{day:%B} {day.day}")
+                dated = any(re.search(rf"\b{re.escape(d)}\b", text, re.I) for d in date_labels)
+                local = datetime.strptime(start, "%H:%M")
+                time_label = local.strftime("%I:%M").lstrip("0")
+                timed = re.search(rf"\b{time_label}\s*{local:%p}\b", text, re.I)
+                return not (course and venue), not course, not venue, not dated, not timed
 
             if not direct:
                 # A series portal is only a publisher hint. Do not retry an access

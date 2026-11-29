@@ -175,6 +175,32 @@ def test_first_party_and_public_query_bounds():
         asyncio.run(BrowserClient.render_venue(None, PORTAL))
 
 
+def test_second_index_prefers_dated_slot_to_same_name_siblings_before_read_cap():
+    def row(url, when):
+        return {"href": url, "title": NAME, "snippet": f"{CLUB} | {when}"}
+
+    results = [
+        row(EVENT + "0", "June 18, 6:30 PM"),
+        row(EVENT + "1", "June 11, 6:30 AM"),
+        row(EVENT + "2", "June 11, 8:30 PM"),
+        row(EVENT, "June 11, 6:30pm"),
+    ]
+    read = AsyncMock(side_effect=[SCHEDULE, DETAIL])
+    found = asyncio.run(
+        venue_details(
+            {"listing": SITE, "venue": CLUB, "town": "Example City"},
+            DAY,
+            index=AsyncMock(side_effect=[[{"href": SITE}], []]),
+            secondary=AsyncMock(return_value=results),
+            read=read,
+            render=None,
+            trace=lambda *_: None,
+        )
+    )
+    assert [call.args[0] for call in read.await_args_list] == [SITE, EVENT]
+    assert [r["url"] for r in found] == [EVENT]
+
+
 def test_second_index_uses_observed_slot_after_primary_mismatch():
     wrong = EVENT + "9"
     primary = AsyncMock(side_effect=[[{"href": SITE}], [{"href": wrong}]])
