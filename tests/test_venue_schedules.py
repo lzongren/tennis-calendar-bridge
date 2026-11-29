@@ -109,6 +109,29 @@ def test_truncated_venue_to_rendered_schedule_to_verified_occurrence():
     assert index.await_args_list[-1].args == (CLUB, "Example City", DAY, NAME)
 
 
+def test_reused_public_link_does_not_transfer_price_or_seats_between_dates():
+    assert DETAIL.player_event is not None
+    next_week = replace(
+        DETAIL.player_event,
+        start="2030-06-18T18:30:00-07:00",
+        end="2030-06-18T20:00:00-07:00",
+        spots=7,
+    )
+    stages = []
+    rows = asyncio.run(
+        venue_details(
+            {"listing": SITE, "venue": CLUB, "town": "Example City"},
+            DAY,
+            index=AsyncMock(side_effect=[[{"href": SITE}], [{"href": EVENT}]]),
+            read=AsyncMock(side_effect=[SCHEDULE, replace(DETAIL, player_event=next_week)]),
+            render=None,
+            trace=lambda stage, url: stages.append((stage, url)),
+        )
+    )
+    assert not rows
+    assert ("venue_detail_other_date", EVENT) in stages
+
+
 def test_rank_all_results_before_read_cap_and_deduplicate_aliases():
     wrong = EVENT + "0"
     indexed = [

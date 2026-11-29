@@ -79,6 +79,7 @@ def test_series_wide_count_is_not_occurrence_owned(reference: Reference) -> None
         (["venue_index_brave_broad_anchor"], "index_anchor_not_parsed"),
         (["venue_index_dated_parsed", "venue_detail_rank_cut"], "dropped_by_ranking"),
         (["venue_detail_selected", "venue_detail_mismatch"], "detail_failed_occurrence_match"),
+        (["venue_detail_mismatch", "venue_detail_other_date"], "detail_showed_different_date"),
     ],
 )
 def test_stage_diagnosis_works_for_failed_runs(

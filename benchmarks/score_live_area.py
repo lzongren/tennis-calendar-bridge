@@ -46,6 +46,7 @@ def diagnose(report: dict[str, Any], reference: Reference) -> str:
         ("occurrence_level_unverified", "occurrence_level_unverified"),
         ("read_ok", "read_not_extracted"),
         ("venue_detail_match", "matched_before_admission"),
+        ("venue_detail_other_date", "detail_showed_different_date"),
         ("venue_detail_mismatch", "detail_failed_occurrence_match"),
         ("venue_detail_unavailable", "venue_detail_unavailable"),
         ("venue_detail_candidate", "venue_read_attempted"),

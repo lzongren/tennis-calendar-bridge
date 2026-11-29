@@ -220,6 +220,12 @@ async def venue_details(
                     if matches_row(detail, cutoff["venue"], day, title, start, end):
                         trace("venue_detail_match", detail.url)
                         return detail
+                    # A publisher can keep a public URL while moving it to a later session.
+                    if (
+                        detail.player_event
+                        and datetime.fromisoformat(detail.player_event.start).date() != day
+                    ):
+                        trace("venue_detail_other_date", candidate)
                     trace("venue_detail_mismatch", candidate)
                 return None
 
