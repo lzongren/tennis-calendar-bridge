@@ -207,10 +207,10 @@ def page_from_html(url: str, body: bytes) -> Page:
 
 
 def search_courses(location: str, level: str, year: int) -> list[dict[str, str]]:
-    from ddgs import DDGS
+    from .search_layouts import search_index
 
     query = f"{location} adult tennis clinics classes schedule"
-    results = DDGS(timeout=12).text(query, max_results=8, backend="bing,duckduckgo")
+    results = search_index(query)
     candidates = []
     for item in results:
         try:
