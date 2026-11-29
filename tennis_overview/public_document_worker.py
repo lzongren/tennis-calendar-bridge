@@ -39,10 +39,24 @@ def main() -> int:
             ):
                 return 1
             cutoffs: list[dict[str, str]] = []
+            weekly: list[dict[str, str]] | None = [] if request.get("week") is True else None
+            operators: list[dict[str, str]] = []
             hits = regional_courses(
-                city, level, date.fromisoformat(request["date"]), cutoffs=cutoffs
+                city,
+                level,
+                date.fromisoformat(request["date"]),
+                cutoffs=cutoffs,
+                weekly=weekly,
+                operators=operators if weekly is not None else None,
             )
-            print(json.dumps(hits + cutoffs[:4]))
+            rows = hits + cutoffs[:4]
+            print(
+                json.dumps(
+                    rows
+                    if weekly is None
+                    else {"rows": rows, "week": weekly[:128], "operators": operators[:24]}
+                )
+            )
             return 0
         if mode == "venue_index":
             from .venue_schedules import venue_query

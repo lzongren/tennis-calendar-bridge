@@ -39,12 +39,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 dialog{width:min(560px,calc(100% - 28px));border:1px solid #cbd5ce;border-radius:8px;padding:24px;max-height:90dvh}dialog::backdrop{background:#15261d66}label{display:grid;gap:6px;margin-top:16px}textarea{resize:vertical;min-height:85px;width:100%}.actions{display:flex;justify-content:flex-end;gap:10px;margin-top:22px}input,select{max-width:100%;min-width:0}.error{color:#a52b31;white-space:pre-wrap;overflow-wrap:anywhere}[hidden]{display:none!important}
 @media(max-width:760px){main{padding-right:14px;padding-left:14px}header h1{font-size:24px}.week{display:block;min-height:0;border:0;background:transparent}.week .day{border:0;padding:12px 0}.week .day:has(.empty){display:none}.week .course{background:white;border:1px solid #d3ddd5;border-left:3px solid #0e7c66}.list .course{display:block}.toolbar{gap:8px;padding:14px 0}.range{min-width:0;flex:1;font-size:15px}.segment{display:none}.toolbar select{max-width:none}.toolbar .spacer{display:none}header{gap:8px}header a{font-size:14px}.course{padding:12px}#status{line-height:1.6}}
 @media(max-width:760px){#locations{flex:1 0 100%;width:100%;max-width:100%}}
+#guide table{width:100%;border-collapse:collapse;background:white}#guide th,#guide td{text-align:left;padding:10px 12px;border-bottom:1px solid #d3ddd5;overflow-wrap:anywhere}#guide th{font-size:13px;color:#59675f}#guide td small{display:block;color:#59675f;margin-top:4px}
+@media(max-width:760px){#guide thead{position:absolute;clip-path:inset(50%)}#guide tbody,#guide table{display:block}#guide tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);padding:8px;border-bottom:1px solid #d3ddd5}#guide td{border:0;padding:5px}#guide td:nth-child(3){grid-column:2}#guide td:nth-child(4){grid-row:2;grid-column:1}}
 </style></head><body><main>
 <header><h1>Find Courses</h1><nav><a href="__HOME__walls">Practice walls</a> · <a href="__HOME__">My schedule</a></nav></header>
 <div class="toolbar"><select id="locations" aria-label="Saved location"></select><button id="add" class="primary">Add location</button><span class="spacer"></span><button id="refresh">Refresh</button><button id="remove">Remove</button></div>
 <p id="status" class="muted small" role="status" aria-live="polite"></p>
 <p id="error" class="error" role="alert"></p>
 <p class="notice small">Published schedules, not confirmed bookings. Availability and prices must be confirmed with the club.</p>
+<section id="guide" hidden aria-labelledby="guideTitle"><h2 id="guideTitle">Weekly course guide</h2><p class="muted small" id="guideSummary"></p><table><thead><tr><th scope="col">Local time</th><th scope="col">Class / level</th><th scope="col">Facility</th><th scope="col">Price</th></tr></thead><tbody id="guideRows"></tbody></table></section>
 <section id="datedView" aria-label="Dated sessions"><div class="toolbar"><button id="prev" class="icon" aria-label="Previous week" title="Previous week">&#8592;</button><strong id="range" class="range"></strong><button id="next" class="icon" aria-label="Next week" title="Next week">&#8594;</button><button id="today">Today</button><span class="spacer"></span><div class="segment" aria-label="Course views"><button id="calendarMode" aria-pressed="true">Calendar</button><button id="listMode" aria-pressed="false">List</button></div></div>
 <div id="calendar" class="week"></div><p id="emptyWeek" class="muted" hidden>No source-backed sessions in this week.</p></section>
 <section id="pending" class="pending"></section><section id="sources" class="sources"></section>
@@ -61,6 +64,30 @@ function localDay(){return new Intl.DateTimeFormat('en-CA',{timeZone:current()?.
 function dayDate(day){return new Date(day+'T12:00:00Z')}
 function dayKey(d){return d.toISOString().slice(0,10)}
 function monthDay(d){return d.toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'})}
+function renderGuide(guide){
+ const body=$('guideRows');body.replaceChildren();$('guide').hidden=!guide?.options?.length;if($('guide').hidden)return;
+ $('guideTitle').textContent=(current()?.query||'Local')+' · Weekly course guide';
+ const guests=[...new Set(guide.options.filter(o=>o.access==='Guest checkout').map(o=>o.venue))];
+ $('guideSummary').textContent=[monthDay(dayDate(guide.start))+' – '+monthDay(dayDate(guide.end)),current()?.level,guide.timezone,'Partial coverage',guests.length?'Guest checkout listed for select sessions at '+guests.join(', '):'Confirm guest access with the venue.'].filter(Boolean).join(' · ');
+ const labels={weekly:'Weekly timetable · Confirm date',listed:'Directory listing',inferred:'Inferred year · Confirm date',dated:'Published session'};
+ const clock=s=>new Date('2000-01-01T'+s+':00Z').toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'});
+ const today=localDay(),now=new Intl.DateTimeFormat('en-GB',{timeZone:guide.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
+ for(let i=0;i<7;i++){
+  const day=dayDate(guide.start);day.setUTCDate(day.getUTCDate()+i);
+  const key=dayKey(day),label=day.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'}),options=guide.options.filter(o=>o.date===key && !(key===today && o.end && o.end<=now));
+  if(!options.length){const tr=document.createElement('tr'),msg=text('td',key===today?'No remaining options found in checked sources.':'No options found in checked sources.','small muted');msg.colSpan=3;tr.append(text('td',label),msg);body.append(tr)}
+  for(const o of options){
+  const tr=document.createElement('tr'),when=text('td',label);
+  when.append(text('small',clock(o.start)+(o.end?' – '+clock(o.end):'')));
+  if(key===today && o.start<=now && !o.end)when.append(text('small','Started · End not published'));
+  const course=document.createElement('td');course.append(link(o.title,o.url),text('small',o.level||'Confirm level'));
+  const venue=text('td',o.venue);venue.append(text('small',labels[o.basis]||'Confirm date'));
+  if(o.access && o.access!=='Not verified')venue.append(text('small',o.access));
+  if(o.spots!==undefined)venue.append(text('small',o.spots+' spots at last check'));
+  tr.append(when,course,venue,text('td',o.price||'Confirm price'));body.append(tr);
+  }
+ }
+}
 function stamp(s){return new Date(s).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:current()?.timezone})}
 function sourceStatus(source){if(source.status==='checked')return 'Page checked';if(source.status==='not_read')return 'Not inspected in this refresh';switch(source.failure_reason){case 'login_required':return 'Sign-in required to read this source';case 'membership_required':return 'Provider restricts this catalog to members';case 'browser_attention_required':return 'Website verification required';case 'evidence_invalid':return 'Course details could not be validated';default:return 'Could not read this page'}}
 function courseNode(c,s){const box=document.createElement('article');box.className='course';box.dataset.start=s.starts_at;box.dataset.end=s.ends_at;const timing=document.createElement('div');timing.append(text('time',new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:current().timezone}).format(new Date(s.starts_at))+' - '+new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:current().timezone}).format(new Date(s.ends_at))));const details=document.createElement('div');details.append(link(c.title,c.signup_url));details.append(text('p',[c.club,c.venue].filter(Boolean).join(' / '),'small'));if(c.level)details.append(text('p',c.level,'small muted'));if(c.price)details.append(text('p',c.price,'small price'));if(c.sessions.length===1&&Number.isInteger(c.spots_left)&&c.spots_left>=0)details.append(text('p',c.spots_left===0?'Full at last check':`${c.spots_left} ${c.spots_left===1?'spot':'spots'} left at last check`,'small'));if(c.schedule_basis){const labels={weekly_timetable:'Weekly timetable · Confirm date',year_inferred:'Year inferred · Confirm date',published_dates:'Published dates'};const label=text('p',labels[c.schedule_basis]||'Confirm date','small confidence');label.title=c.schedule_note||'';details.append(label)}box.append(timing,details);return box}
@@ -71,6 +98,7 @@ const cal=$('calendar');cal.replaceChildren();cal.className=mode==='calendar'?'w
 for(let i=0;i<7;i++){const d=new Date(begin);d.setUTCDate(d.getUTCDate()+i);const key=dayKey(d);const section=document.createElement('section');section.className='day'+(key===today?' today':'');section.append(text('h3',d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})));const sessions=[];for(const c of result?.courses||[])for(const s of c.sessions)if(s.starts_at.slice(0,10)===key)sessions.push([c,s]);sessions.sort((a,b)=>a[1].starts_at.localeCompare(b[1].starts_at));for(const [c,s] of sessions)section.append(courseNode(c,s));if(!sessions.length)section.append(text('span','No sessions','empty'));count+=sessions.length;cal.append(section)}$('emptyWeek').hidden=count>0;
 const pending=$('pending');pending.replaceChildren();
 const courses=result?.courses||[],undated=courses.filter(c=>!c.sessions.length);
+renderGuide(result?.weekly_guide);
 $('datedView').hidden=!result || (undated.length>0 && undated.length===courses.length);
 for(const weekly of [true,false]){
  const group=undated.filter(c=>(c.schedule_basis==='published_weekly_slot')===weekly);
