@@ -22,7 +22,7 @@ MAX_TOWNS = 6
 MAX_RESULTS = 8
 MAX_PAGES_PER_TOWN = 2
 OTHER = re.compile(
-    r"\b(pickleball|padel|golf|junior|academy|kids|youth|red ball|orange ball|green ball|private|pvt|fitness)\b",
+    r"\b(pickleball|padel|golf|pilates|junior|academy|kids|youth|red ball|orange ball|green ball|private|pvt|fitness)\b",
     re.I,
 )
 GROUP = re.compile(

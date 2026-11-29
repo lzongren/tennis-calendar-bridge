@@ -44,6 +44,7 @@ def test_admit_only_card_owned_town_club_date_and_compatible_rating() -> None:
             card(13, club="Other Sports Club"),
             card(14, title="Junior clinic"),
             card(15, title="Golf clinic"),
+            card(17, title="Adult Pilates Reformer Class"),
             card(16).replace("/players/events/e-16", "https://example.org/players/events/e-16"),
         )
     ).encode()
