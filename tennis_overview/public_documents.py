@@ -85,7 +85,7 @@ async def search_public_courses(
                     if o["club"].casefold() not in represented
                 ]
                 additions = await asyncio.gather(
-                    *(weekly_operator(o["club"], o["town"], on_date) for o in missing[:2])
+                    *(weekly_operator(o["club"], o["town"], on_date, trace) for o in missing[:2])
                 )
                 weekly.extend(slot for group in additions for slot in group)
             if 0 < len(rows) <= 12:
@@ -168,21 +168,33 @@ async def refine_public_courses(subject: str, city: str, year: int) -> list[dict
     )
 
 
-async def weekly_operator(club: str, town: str, day: date) -> list[dict[str, str]]:
+async def weekly_operator(
+    club: str, town: str, day: date, trace: Trace | None = None
+) -> list[dict[str, str]]:
     from .weekly_guide import rated_clinic_slots
 
+    scope = index_scope(club, day, "")
+
+    def observed(stage: str, source: str = scope) -> None:
+        if trace:
+            trace("weekly_operator_" + stage, source)
+
+    observed("attempt")
     try:
         async with asyncio.timeout(16):
             hits = await venue_index(club, town, day, "")
             candidates = [row["href"] for row in hits if venue_site(row["href"], club)]
             candidates.sort(key=lambda u: not re.search(r"adult|clinic", urlsplit(u).path, re.I))
             if not candidates:
+                observed("no_brand_hit")
                 return []
+            observed("selected", candidates[0])
             page = await read_public_document(candidates[0])
             if not venue_site(page.url, club):
                 return []
             slots = rated_clinic_slots(page, club.title(), day)
             if slots:
+                observed("slots", page.url)
                 return slots
             for link in page.link_details:
                 if (
@@ -191,13 +203,16 @@ async def weekly_operator(club: str, town: str, day: date) -> list[dict[str, str
                     and re.fullmatch(r"adult (?:tennis|programs?|clinics?)", link.title, re.I)
                 ):
                     detail = await read_public_document(link.url)
-                    return (
+                    slots = (
                         rated_clinic_slots(detail, club.title(), day)
                         if venue_site(detail.url, club)
                         else []
                     )
+                    observed("slots" if slots else "no_slots", detail.url)
+                    return slots
+            observed("no_program", page.url)
     except (SourceUnavailable, TimeoutError, ValueError, KeyError):
-        pass
+        observed("unavailable")
     return []
 
 

@@ -358,6 +358,11 @@ class PublicSourceBackend:
                 page = document
                 if not page.links and len(page.text.split()) < 5:
                     raise SourceUnavailable("Source needs dynamic or authenticated access")
+                if request.search_mode == "area" and page.content_type != "application/pdf":
+                    slots = operator_slots(page, request.city, request.start)
+                    if slots:
+                        self.week_listings.extend(slots)
+                        self.observed("weekly_operator_slots", page.url)
                 extraction_timeout = asyncio.timeout_at(deadline)
                 try:
                     if page.player_event is not None:
@@ -444,7 +449,7 @@ class PublicSourceBackend:
                     courses = ()
                     evidence_unavailable = True
             source.page = page
-            if request.search_mode == "area" and page.content_type != "application/pdf":
+            if isinstance(document, BrowserDocument) and request.search_mode == "area":
                 self.week_listings.extend(operator_slots(page, request.city, request.start))
             records: dict[str, SessionEvidence] = {}
             partial = (

@@ -1,5 +1,6 @@
 from datetime import date
 import asyncio
+import pytest
 from unittest.mock import AsyncMock
 from unittest.mock import Mock
 
@@ -9,6 +10,28 @@ from tennis_overview.weekly_guide import operator_slots, weekly_guide
 from tennis_overview.public_documents import weekly_operator
 from tennis_overview.discovery_agent import DiscoveryRun, DiscoveryRequest, SourceUnavailable
 from tennis_overview.discovery_sources import PublicSourceBackend
+
+
+def test_weekly_text_is_not_lost_when_later_extraction_fails():
+    url = "https://club.example.org/adult"
+    page = Page(
+        url,
+        "Adult Tennis in Example City",
+        "Adult Clinic\nMondays 6 to 8 pm\nClasses are $25 per session",
+        (),
+    )
+    backend = PublicSourceBackend(
+        Mock(extract=AsyncMock(side_effect=SourceUnavailable())),
+        reader=AsyncMock(return_value=page),
+    )
+    ref = backend.register(url, page.title, 0)
+    assert ref
+    req = DiscoveryRequest(city="Example City", timezone="UTC", start=date(2030, 6, 9), level="3.0")
+    with pytest.raises(SourceUnavailable):
+        asyncio.run(backend.read(ref.id, req))
+    assert [(s["date"], s["price"]) for s in backend.week_listings] == [
+        ("2030-06-10", "$25 per session")
+    ]
 
 
 def test_detail_enrichment_is_bounded_and_does_not_retry_denied_sources(monkeypatch):

@@ -67,7 +67,8 @@ function monthDay(d){return d.toLocaleDateString(undefined,{month:'short',day:'n
 function renderGuide(guide){
  const body=$('guideRows');body.replaceChildren();$('guide').hidden=!guide?.options?.length;if($('guide').hidden)return;
  $('guideTitle').textContent=(current()?.query||'Local')+' · Weekly course guide';
- $('guideSummary').textContent=[monthDay(dayDate(guide.start))+' – '+monthDay(dayDate(guide.end)),current()?.level,guide.timezone,'Partial coverage; confirm guest access with the venue.'].filter(Boolean).join(' · ');
+ const guests=[...new Set(guide.options.filter(o=>o.access==='Guest checkout').map(o=>o.venue))];
+ $('guideSummary').textContent=[monthDay(dayDate(guide.start))+' – '+monthDay(dayDate(guide.end)),current()?.level,guide.timezone,'Partial coverage',guests.length?'Guest checkout listed for select sessions at '+guests.join(', '):'Confirm guest access with the venue.'].filter(Boolean).join(' · ');
  const labels={weekly:'Weekly timetable · Confirm date',listed:'Directory listing',inferred:'Inferred year · Confirm date',dated:'Published session'};
  const clock=s=>new Date('2000-01-01T'+s+':00Z').toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit',timeZone:'UTC'});
  const today=localDay(),now=new Intl.DateTimeFormat('en-GB',{timeZone:guide.timezone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date());
