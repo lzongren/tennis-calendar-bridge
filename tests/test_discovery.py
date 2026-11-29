@@ -206,6 +206,15 @@ def test_no_sources_reports_failure(monkeypatch):
         discover(AppConfig(), {"query": "City", "timezone": "UTC", "level": "", "sources": []})
 
 
+def test_failed_index_without_saved_sources_is_not_an_empty_search(monkeypatch):
+    def unavailable(*args):
+        raise TimeoutError()
+
+    monkeypatch.setattr("tennis_overview.discovery.search_courses", unavailable)
+    with pytest.raises(DiscoveryError, match="Public course search unavailable"):
+        discover(AppConfig(), {"query": "City", "timezone": "UTC", "level": "", "sources": []})
+
+
 @pytest.mark.parametrize(
     "offered,requested,expected",
     [

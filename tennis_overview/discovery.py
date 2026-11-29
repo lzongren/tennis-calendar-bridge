@@ -327,6 +327,8 @@ def discover(app: AppConfig, location: dict[str, Any]) -> dict[str, Any]:
     except Exception:
         search_failed = True
     if not candidates:
+        if search_failed:
+            raise DiscoveryError("Public course search unavailable. Previous results retained.")
         raise DiscoveryError(
             "Web search returned no sources. Add a public club course URL and retry."
         )
