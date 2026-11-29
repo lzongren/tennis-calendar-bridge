@@ -4,7 +4,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from tennis_overview.discovery_agent import DiscoveryRequest
+from tennis_overview.discovery_agent import DiscoveryLimits, DiscoveryRequest, ResearchState
 from tennis_overview.discovery_sources import PublicSourceBackend, identity, related_links
 from tennis_overview.public_web import page_from_html
 
@@ -47,3 +47,40 @@ def test_opaque_download_is_navigation_not_course_evidence():
 )
 def test_generic_download_needs_unambiguous_clinic_context(heading, href, label, extra):
     assert not related_links(clinic_page(heading, href, label, extra))
+
+
+@pytest.mark.benchmark
+@pytest.mark.parametrize(
+    "paths,chosen",
+    [
+        (["/", "/adult-clinics"], "/adult-clinics"),
+        (["/", "/adult-clinics", "/adult-classes"], None),
+        (["/about", "/adult-clinics"], None),
+        (["/", "/adult-pickleball-clinics"], None),
+    ],
+)
+def test_search_group_clinic_preference_is_scoped_and_budgeted(paths, chosen):
+    async def scenario():
+        host = "https://club.example.org"
+        reader = AsyncMock(
+            side_effect=lambda url: page_from_html(url, b"<p>Public adult tennis club page.</p>")
+        )
+        backend = PublicSourceBackend(
+            Mock(extract=AsyncMock(return_value=())),
+            reader=reader,
+            searcher=AsyncMock(
+                return_value=[{"url": host + path, "title": "Tennis club"} for path in paths]
+            ),
+        )
+        request = DiscoveryRequest(
+            city="Example City", level="3.0", start=date(2030, 1, 1), timezone="UTC"
+        )
+        state = ResearchState(request, backend, DiscoveryLimits())
+        await state.search_required()
+        await state.advance_required_reads()
+        assert [call.args[0] for call in reader.await_args_list] == (
+            [host + chosen] if chosen else []
+        )
+        assert state.read_attempts == int(chosen is not None)
+
+    asyncio.run(scenario())

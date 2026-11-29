@@ -30,7 +30,7 @@ from .discovery_agent import (
     SourceUnavailable,
 )
 from .public_documents import read_public_document, refine_public_courses, search_public_courses
-from .public_web import Page, PageLink, public_url, search_subject
+from .public_web import Page, PageLink, adult_clinic_path, public_url, search_subject
 from .player_event import event_path
 from .venue_schedules import Reader as VenueReader, matches_row
 
@@ -52,12 +52,10 @@ def identity(value: str) -> str:
 
 def adult_clinic_link(page: Page, link: PageLink) -> bool:
     target = urlsplit(link.url)
-    words = set(re.findall(r"[a-z]+", target.path.casefold()))
     return (
         link.relation == "anchor"
         and target.netloc == urlsplit(page.url).netloc
-        and bool(words & {"adult", "adults"})
-        and bool(words & {"clinic", "clinics", "classes", "drills"})
+        and adult_clinic_path(target.path)
     )
 
 

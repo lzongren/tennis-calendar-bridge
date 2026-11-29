@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal, Protocol
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
@@ -23,7 +24,7 @@ from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from .course_evidence import EvidenceModel, SessionEvidence, VerifiedSession, reconcile_session
-from .public_web import public_url
+from .public_web import adult_clinic_path, public_url
 
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 SourceID = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")]
@@ -724,6 +725,19 @@ class ResearchState:
             or tuple(sorted(self.registry.keys() - self.documents.keys() - self.failed_sources))
         )
 
+    def paired_clinic_id(self) -> str | None:
+        for group in self.unattempted_search_groups():
+            urls = {sid: urlsplit(self.registry[sid].url) for sid in group}
+            roots = {
+                u.netloc for u in urls.values() if u.netloc and u.path in {"", "/"} and not u.query
+            }
+            clinics = [
+                sid for sid, u in urls.items() if u.netloc in roots and adult_clinic_path(u.path)
+            ]
+            if len(clinics) == 1:
+                return clinics[0]
+        return None
+
     async def advance_required_reads(self) -> list[dict[str, object]]:
         """Advance singleton coverage and known reference sets that fit the read budget."""
         completed: list[dict[str, object]] = []
@@ -737,6 +751,8 @@ class ResearchState:
             details = self.required_source_ids() - self.documents.keys() - self.failed_sources
             if len(details) == 1:
                 sources = tuple(details)
+            elif not details and (clinic := self.paired_clinic_id()):
+                sources = (clinic,)
             elif sources and set(sources) == set(self.unattempted_navigation_ids()):
                 if preferred := self.preferred_registration_id(sources):
                     sources = (preferred,)
