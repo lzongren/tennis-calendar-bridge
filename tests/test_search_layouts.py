@@ -114,7 +114,7 @@ def test_secondary_index_uses_only_organic_result_title_links(monkeypatch):
 
     event = "https://courtreserve.com/players/events/e-77"
     html = f"""<div data-type="web">
-    <a href="{event}"><div class="search-snippet-title">Adult clinic</div></a>
+    <a href="{event}"><span><span class="search-snippet-title">Adult clinic</span></span></a>
     <a href="{event}1">Related course</a></div>
     <div data-type="ad"><a href="{event}2"><div class="search-snippet-title">Ad</div></a></div>"""
     monkeypatch.setattr(
@@ -125,7 +125,7 @@ def test_secondary_index_uses_only_organic_result_title_links(monkeypatch):
     assert page == {
         "recognized": True,
         "rows": [{"title": "Adult clinic", "href": event}],
-        "anchors": [event],
+        "anchors": [event, event + "1"],
         "organic_count": 1,
     }
     monkeypatch.setattr(

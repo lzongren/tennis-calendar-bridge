@@ -179,6 +179,11 @@ def test_second_index_uses_observed_slot_after_primary_mismatch():
     assert result[0]["url"] == EVENT
     query = venue_query(CLUB, "Example City", DAY.isoformat(), NAME, "brave", "18:30", "20:00")
     assert all(term in query for term in (CLUB, NAME, "Tuesday", "6:30 PM", "8:00 PM"))
+    broad = venue_query(
+        CLUB, "Example City", DAY.isoformat(), NAME, "brave_broad", "18:30", "20:00"
+    )
+    assert all(term in broad for term in (CLUB, "Example City", NAME, "Jun 11 2030", "6:30 PM"))
+    assert "site:" not in broad
     with pytest.raises(ValueError):
         venue_query(
             CLUB, "Example City", DAY.isoformat(), NAME, "brave", "18:30 site:example", "20:00"

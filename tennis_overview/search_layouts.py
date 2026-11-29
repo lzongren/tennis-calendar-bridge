@@ -126,21 +126,30 @@ def brave_venue_page(query: str) -> dict[str, object]:
     anchors, rows = [], []
     recognized = 0
     for card in cards:
-        titles = card.select("a[href] > .search-snippet-title")
+        # Record public links independently of title parsing. A related link is
+        # diagnostic evidence, not necessarily an organic result to read.
+        for link in card.select("a[href]"):
+            href = str(link["href"])
+            if link.find_parent(attrs={"data-type": True}) is card and event_path(href):
+                anchors.append(href)
+        titles = [
+            t
+            for t in card.select(".search-snippet-title")
+            if t.find_parent(attrs={"data-type": True}) is card
+        ]
         if len(titles) != 1:
             continue
         title = titles[0]
-        anchor = title.parent
-        if not isinstance(anchor, Tag) or title.find_parent(attrs={"data-type": "web"}) is not card:
+        anchor = title.find_parent("a", href=True)
+        if not isinstance(anchor, Tag) or anchor.find_parent(attrs={"data-type": True}) is not card:
             continue
         recognized += 1
         href = str(anchor["href"])
         if event_path(href):
-            anchors.append(href)
             rows.append({"href": href, "title": title.get_text(" ", strip=True)[:320]})
     return {
         "recognized": bool(recognized),
-        "anchors": anchors,
+        "anchors": list(dict.fromkeys(anchors)),
         "rows": rows,
         "organic_count": recognized,
     }

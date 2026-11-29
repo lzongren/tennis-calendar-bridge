@@ -46,7 +46,7 @@ def venue_query(
             datetime.strptime(t, "%H:%M").strftime("%I:%M %p").lstrip("0") for t in (start, end)
         ]
         if variant == "brave_broad":
-            return f"{venue} {validate_search_subject(title)} {requested:%A} {times[0]} tennis"
+            return f"{venue} {place} {validate_search_subject(title)} {requested:%b %d %Y} {times[0]} tennis"
         return f'site:courtreserve.com/players/events {validate_search_subject(title)} "{venue}" {requested:%A %b %d} {times[0]} {times[1]}'
     if variant == "dated" and title:
         # Do not quote normalized course words as an exact phrase: normalization

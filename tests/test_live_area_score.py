@@ -76,6 +76,7 @@ def test_series_wide_count_is_not_occurrence_owned(reference: Reference) -> None
         (["read_ok", "occurrence_level_unverified"], "occurrence_level_unverified"),
         (["read_ok", "extracted"], "extracted"),
         (["venue_index_dated_anchor"], "index_anchor_not_parsed"),
+        (["venue_index_brave_broad_anchor"], "index_anchor_not_parsed"),
         (["venue_index_dated_parsed", "venue_detail_rank_cut"], "dropped_by_ranking"),
         (["venue_detail_selected", "venue_detail_mismatch"], "detail_failed_occurrence_match"),
     ],

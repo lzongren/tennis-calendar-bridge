@@ -57,6 +57,8 @@ def diagnose(report: dict[str, Any], reference: Reference) -> str:
         ("venue_index_brave_broad_parsed", "index_result_not_selected"),
         ("venue_index_weekday_anchor", "index_anchor_not_parsed"),
         ("venue_index_dated_anchor", "index_anchor_not_parsed"),
+        ("venue_index_brave_anchor", "index_anchor_not_parsed"),
+        ("venue_index_brave_broad_anchor", "index_anchor_not_parsed"),
         ("read_attempt", "read_unsuccessful"),
         ("admitted", "admitted_not_read"),
         ("page_link", "linked_not_admitted"),
