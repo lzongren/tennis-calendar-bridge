@@ -50,6 +50,17 @@ def identity(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()[:24]
 
 
+def adult_clinic_link(page: Page, link: PageLink) -> bool:
+    target = urlsplit(link.url)
+    words = set(re.findall(r"[a-z]+", target.path.casefold()))
+    return (
+        link.relation == "anchor"
+        and target.netloc == urlsplit(page.url).netloc
+        and bool(words & {"adult", "adults"})
+        and bool(words & {"clinic", "clinics", "classes", "drills"})
+    )
+
+
 def related_links(page: Page) -> tuple[PageLink, ...]:
     """Preserve operator-linked PDFs and cross-site signup references, not just one site."""
     candidates = page.link_details or tuple(PageLink(url, "") for url in page.links)
@@ -72,10 +83,14 @@ def related_links(page: Page) -> tuple[PageLink, ...]:
             continue
         if REGISTRATION_LINK.search(description) or is_event:
             rank = 0
-        elif SCHEDULE_LINK.search(description) or (
-            path.lower().endswith(".pdf")
-            and re.search(r"adult|clinic|csc", description, re.I)
-            and not re.search(r"rating|rules|policy|policies", description, re.I)
+        elif (
+            adult_clinic_link(page, link)
+            or SCHEDULE_LINK.search(description)
+            or (
+                path.lower().endswith(".pdf")
+                and re.search(r"adult|clinic|csc", description, re.I)
+                and not re.search(r"rating|rules|policy|policies", description, re.I)
+            )
         ):
             rank = 1
         elif link.relation == "same_as":
@@ -435,6 +450,7 @@ class PublicSourceBackend:
             linked: dict[str, SourceRef] = {}
             navigation = []
             references = []
+            clinic_navigation = None
             # Related programs are not other dates of the selected directory card.
             ranked_links = () if source.directory_club else related_links(page)
             for link in ranked_links[:6]:
@@ -454,12 +470,17 @@ class PublicSourceBackend:
                 )
                 if ref:
                     linked[ref.id] = ref
+                    if clinic_navigation is None and adult_clinic_link(page, link):
+                        clinic_navigation = ref.id
                     if link.relation == "same_as":
                         references.append(ref.id)
                     # A general signup route needs an area-search attempt, not
                     # successful course verification or an authenticated fallback.
                     if not registration and player is None and is_registration:
                         navigation.append(ref.id)
+            # Try one course-specific page before spending area reads on identity profiles.
+            if clinic_navigation and not (registration or player or navigation or records):
+                navigation.append(clinic_navigation)
             partial = partial or len(ranked_links) > 6 or self.truncated
             required = []
             for url in page.required_links:
