@@ -65,8 +65,19 @@ def player_event(soup: BeautifulSoup, url: str) -> PlayerEvent | None:
     except (KeyError, ValueError):
         return None
     title = titles[0].get_text(" ", strip=True)
-    level_text = soup.find(string=re.compile(r"^\s*Level:\s*NTRP\b", re.I))
+    # A related program may advertise a different level on the same page.
+    about = soup.find("h2", string="About this event")
+    section = about.find_parent("section") if about else None
+    level_text = section.find(string=re.compile(r"^\s*Level:\s*NTRP\b", re.I)) if section else None
     level = str(level_text).strip().splitlines()[0][:100] if level_text else ""
+    if not level and (
+        rating := re.search(
+            r"\bNTRP\s+[1-7]\.[05](?:\s*(?:[-\u2013]|to)\s*[1-7]\.[05])?\+?(?=\s*(?:\)|$))",
+            title,
+            re.I,
+        )
+    ):
+        level = rating[0]
     return (
         PlayerEvent(title, start.isoformat(), end.isoformat(), price[1], spots, level)
         if title
