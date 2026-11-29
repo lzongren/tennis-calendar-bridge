@@ -61,10 +61,28 @@ def adult_clinic_link(page: Page, link: PageLink) -> bool:
     )
 
 
+def clinic_download(page: Page) -> PageLink | None:
+    words = set(re.findall(r"[a-z]+", page.heading.casefold()))
+    if not (words & {"adult", "adults"} and words & {"clinics", "clinic", "classes", "drills"}):
+        return None
+    pdfs = [link for link in page.link_details if urlsplit(link.url).path.lower().endswith(".pdf")]
+    if len(pdfs) != 1:
+        return None
+    link = pdfs[0]
+    if (
+        link.relation == "anchor"
+        and link.title.strip().casefold() in {"download", "download pdf"}
+        and urlsplit(link.url).netloc == urlsplit(page.url).netloc
+    ):
+        return link
+    return None
+
+
 def related_links(page: Page) -> tuple[PageLink, ...]:
     """Preserve operator-linked PDFs and cross-site signup references, not just one site."""
     candidates = page.link_details or tuple(PageLink(url, "") for url in page.links)
     selected = []
+    download = clinic_download(page)
     for link in candidates:
         path = urlsplit(link.url).path
         description = link.title + " " + path
@@ -73,6 +91,7 @@ def related_links(page: Page) -> tuple[PageLink, ...]:
         is_event = bool(event_path(link.url))
         if (
             link.relation != "same_as"
+            and link != download
             and not is_event
             and not re.search(
                 r"adult|tennis|clinic|schedule|timetable|calendar|register|registration|portal|bookclass|bookcourse|csc",
@@ -84,7 +103,8 @@ def related_links(page: Page) -> tuple[PageLink, ...]:
         if REGISTRATION_LINK.search(description) or is_event:
             rank = 0
         elif (
-            adult_clinic_link(page, link)
+            link == download
+            or adult_clinic_link(page, link)
             or SCHEDULE_LINK.search(description)
             or (
                 path.lower().endswith(".pdf")
@@ -451,6 +471,7 @@ class PublicSourceBackend:
             navigation = []
             references = []
             clinic_navigation = None
+            download = clinic_download(page)
             # Related programs are not other dates of the selected directory card.
             ranked_links = () if source.directory_club else related_links(page)
             for link in ranked_links[:6]:
@@ -470,7 +491,9 @@ class PublicSourceBackend:
                 )
                 if ref:
                     linked[ref.id] = ref
-                    if clinic_navigation is None and adult_clinic_link(page, link):
+                    if clinic_navigation is None and (
+                        link == download or adult_clinic_link(page, link)
+                    ):
                         clinic_navigation = ref.id
                     if link.relation == "same_as":
                         references.append(ref.id)
