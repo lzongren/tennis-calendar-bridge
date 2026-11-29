@@ -207,6 +207,14 @@ def test_undated_only_result_is_visible_without_a_spurious_calendar(width):
                 "id": 2,
                 "result": result([dated, {**course, "schedule_basis": "unresolved"}]),
             },
+            {**base, "id": 3, "status": "error", "error": "Search unavailable", "result": None},
+            {
+                **base,
+                "id": 4,
+                "status": "error",
+                "error": "Search unavailable",
+                "result": result([dated]),
+            },
         ],
     }
     with sync_playwright() as p:
@@ -232,4 +240,11 @@ def test_undated_only_result_is_visible_without_a_spurious_calendar(width):
         expect(page.locator("#calendar .course")).to_have_count(1)
         expect(page.locator("#datedView")).to_be_visible()
         expect(page.get_by_role("heading", name="Unresolved schedules")).to_be_visible()
+        page.locator("#locations").select_option("3")
+        expect(page.locator("#error")).to_have_text("Search unavailable")
+        expect(page.locator("#emptyWeek")).not_to_be_visible()
+        page.locator("#locations").select_option("4")
+        expect(page.locator("#status")).to_contain_text("Last checked")
+        expect(page.locator("#calendar .course")).to_have_count(1)
+        expect(page.locator("#datedView")).to_be_visible()
         browser.close()

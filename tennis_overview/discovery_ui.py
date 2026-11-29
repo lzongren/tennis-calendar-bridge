@@ -71,7 +71,7 @@ const cal=$('calendar');cal.replaceChildren();cal.className=mode==='calendar'?'w
 for(let i=0;i<7;i++){const d=new Date(begin);d.setUTCDate(d.getUTCDate()+i);const key=dayKey(d);const section=document.createElement('section');section.className='day'+(key===today?' today':'');section.append(text('h3',d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})));const sessions=[];for(const c of result?.courses||[])for(const s of c.sessions)if(s.starts_at.slice(0,10)===key)sessions.push([c,s]);sessions.sort((a,b)=>a[1].starts_at.localeCompare(b[1].starts_at));for(const [c,s] of sessions)section.append(courseNode(c,s));if(!sessions.length)section.append(text('span','No sessions','empty'));count+=sessions.length;cal.append(section)}$('emptyWeek').hidden=count>0;
 const pending=$('pending');pending.replaceChildren();
 const courses=result?.courses||[],undated=courses.filter(c=>!c.sessions.length);
-$('datedView').hidden=undated.length>0 && undated.length===courses.length;
+$('datedView').hidden=!result || (undated.length>0 && undated.length===courses.length);
 for(const weekly of [true,false]){
  const group=undated.filter(c=>(c.schedule_basis==='published_weekly_slot')===weekly);
  if(!group.length)continue;
