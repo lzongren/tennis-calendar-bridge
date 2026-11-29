@@ -18,6 +18,7 @@ from .browser_documents import BrowserDocument
 from .course_evidence import SessionEvidence
 from .course_extraction import CourseCandidate, CourseExtractor, Occurrence, accepted_course
 from .clinic_grid import clinic_grid_courses
+from .weekly_guide import operator_slots, weekly_guide
 from .discovery import matches_level
 from .courtreserve_discovery import RegistrationOccurrence, courtreserve_observation
 from .discovery_geography import nearby_cities
@@ -132,6 +133,7 @@ class PublicSource:
     directory_club: str = ""
     venue_slot: tuple[str, str, str] | None = None
     adult_clinic_download: bool = False
+    download_publisher: str = ""
 
 
 @dataclass
@@ -149,6 +151,7 @@ class PublicSourceBackend:
     refiner: Refiner = refine_public_courses
     trace: Callable[[str, str], None] | None = None
     venue_renderer: VenueReader | None = None
+    week_listings: list[dict[str, str]] = field(default_factory=list)
 
     def observed(self, stage: str, url: str) -> None:
         if self.trace is not None:
@@ -191,6 +194,7 @@ class PublicSourceBackend:
                 else None,
                 venue_renderer=self.venue_renderer,
                 trace=self.observed,
+                weekly=self.week_listings,
             )
 
         return dated_search
@@ -407,7 +411,15 @@ class PublicSourceBackend:
                     elif (
                         source.adult_clinic_download
                         and page.url == source.url
-                        and (grid := clinic_grid_courses(page, request.start)) is not None
+                        and (
+                            grid := clinic_grid_courses(
+                                page,
+                                request.start,
+                                weekly=self.week_listings,
+                                venue=source.download_publisher,
+                            )
+                        )
+                        is not None
                     ):
                         courses = tuple(c for row in grid if (c := accepted_course(row, request)))
                     elif deadline is not None and asyncio.get_running_loop().time() >= deadline:
@@ -432,6 +444,8 @@ class PublicSourceBackend:
                     courses = ()
                     evidence_unavailable = True
             source.page = page
+            if request.search_mode == "area" and page.content_type != "application/pdf":
+                self.week_listings.extend(operator_slots(page, request.city, request.start))
             records: dict[str, SessionEvidence] = {}
             partial = (
                 evidence_unavailable
@@ -499,6 +513,9 @@ class PublicSourceBackend:
                     linked[ref.id] = ref
                     if link == download:
                         self.sources[ref.id].adult_clinic_download = True
+                        self.sources[ref.id].download_publisher = (
+                            page.title or urlsplit(page.url).hostname or ""
+                        )
                     if clinic_navigation is None and (
                         link == download or adult_clinic_link(page, link)
                     ):
@@ -619,6 +636,14 @@ class PublicSourceBackend:
                 )
         return {
             "courses": list(courses.values()),
+            "weekly_guide": weekly_guide(
+                request.start,
+                request.timezone,
+                request.level,
+                self.week_listings,
+                list(courses.values()),
+                tuple(s.page for s in self.sources.values() if s.page),
+            ),
             "sources": sources,
             "window_start": request.start.isoformat(),
             "window_end": (request.start + timedelta(days=27)).isoformat(),

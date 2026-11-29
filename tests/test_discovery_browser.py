@@ -1,6 +1,7 @@
 """Acceptance: public HTML -> discovery storage/API -> visible calendar entries."""
 
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -132,6 +133,15 @@ def test_realistic_source_html_reaches_calendar_and_week_navigation(
         page.goto(f"http://127.0.0.1:{populated_server.server_port}/tennis/discover")
         expect(page.locator("#range")).to_have_text("Oct 26 - Nov 1")
         expect(page.locator("#calendar .course")).to_have_count(4)
+        if populated_server.config.app.discovery_agent_enabled:
+            expect(page.locator("#guide")).to_be_visible()
+            expect(page.locator("#guideRows")).to_contain_text("Weekly timetable")
+            expect(page.locator("#guideRows")).to_contain_text("Confirm date")
+            expect(page.locator("#guideRows a").first).to_have_attribute(
+                "href", re.compile("^https://")
+            )
+        else:
+            expect(page.locator("#guide")).to_be_hidden()
         wed = page.locator('[data-start="2026-10-28T19:00:00-07:00"]')
         expect(wed).to_be_visible()
         expect(wed.locator("time")).to_have_text("7:00 PM - 8:00 PM")
