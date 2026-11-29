@@ -121,6 +121,29 @@ def test_references_are_bounded_deduplicated_and_do_not_displace_registration_pr
     assert [link.title for link in related_links(parsed)[:2]] == ["Register", "Schedule"]
 
 
+@pytest.mark.benchmark
+def test_same_site_adult_clinic_survives_link_cap_and_precedes_profile_reads():
+    profiles = [f"https://profile{i}.example.org/club" for i in range(6)]
+    parsed = page(
+        {"@context": "https://schema.org", **entity(sameAs=profiles)},
+        '<a href="https://third.example.org/adult-clinics">Adult clinics</a>'
+        '<a href="/stringing">Tennis stringing</a>'
+        '<a href="/adult-clinics">Weekly adult clinics</a>',
+    )
+    backend = PublicSourceBackend(
+        Mock(extract=AsyncMock(return_value=())), reader=AsyncMock(return_value=parsed)
+    )
+    ref = backend.register(DIRECTORY, "Example", 0)
+    assert ref
+    request = DiscoveryRequest(
+        city="Example City", level="3.0", start=date(2026, 11, 30), timezone="America/Los_Angeles"
+    )
+    doc = asyncio.run(backend.read(ref.id, request))
+    assert doc.navigation_ids == (identity("https://directory.example.org/adult-clinics"),)
+    assert doc.reference_ids
+    assert not doc.records
+
+
 @pytest.mark.parametrize("raw", ["{broken", "[" * 1100, '"' + "x" * 65_536 + '"'])
 def test_bad_metadata_does_not_break_ordinary_course_links(raw):
     parsed = page_from_html(
