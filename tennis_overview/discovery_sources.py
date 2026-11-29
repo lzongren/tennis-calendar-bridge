@@ -16,7 +16,8 @@ from pydantic_ai.exceptions import UnexpectedModelBehavior
 
 from .browser_documents import BrowserDocument
 from .course_evidence import SessionEvidence
-from .course_extraction import CourseCandidate, CourseExtractor, Occurrence
+from .course_extraction import CourseCandidate, CourseExtractor, Occurrence, accepted_course
+from .clinic_grid import clinic_grid_courses
 from .discovery import matches_level
 from .courtreserve_discovery import RegistrationOccurrence, courtreserve_observation
 from .discovery_geography import nearby_cities
@@ -130,6 +131,7 @@ class PublicSource:
     refinement_subject: str = ""
     directory_club: str = ""
     venue_slot: tuple[str, str, str] | None = None
+    adult_clinic_download: bool = False
 
 
 @dataclass
@@ -402,6 +404,12 @@ class PublicSourceBackend:
                         )
                     elif page.required_links or source.directory_club:
                         courses = ()
+                    elif (
+                        source.adult_clinic_download
+                        and page.url == source.url
+                        and (grid := clinic_grid_courses(page, request.start)) is not None
+                    ):
+                        courses = tuple(c for row in grid if (c := accepted_course(row, request)))
                     elif deadline is not None and asyncio.get_running_loop().time() >= deadline:
                         courses = ()
                         evidence_unavailable = True
@@ -489,6 +497,8 @@ class PublicSourceBackend:
                 )
                 if ref:
                     linked[ref.id] = ref
+                    if link == download:
+                        self.sources[ref.id].adult_clinic_download = True
                     if clinic_navigation is None and (
                         link == download or adult_clinic_link(page, link)
                     ):
