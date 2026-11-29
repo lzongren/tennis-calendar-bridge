@@ -32,6 +32,7 @@ def test_opaque_download_is_navigation_not_course_evidence():
     )
     doc = asyncio.run(backend.read(ref.id, request))
     assert doc.navigation_ids == (identity(PDF),)
+    assert doc.clinic_download_id == identity(PDF)
     assert not doc.records and not doc.required_ids
 
 
@@ -82,5 +83,46 @@ def test_search_group_clinic_preference_is_scoped_and_budgeted(paths, chosen):
             [host + chosen] if chosen else []
         )
         assert state.read_attempts == int(chosen is not None)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.benchmark
+def test_published_attachment_read_before_another_unattempted_search_group():
+    async def scenario():
+        clinic = "https://club.example.org/adult-clinics"
+
+        def read(url):
+            if url == clinic:
+                return page_from_html(
+                    clinic, f'<h1>Adult clinics</h1><a href="{PDF}">Download</a>'.encode()
+                )
+            assert url == PDF
+            return page_from_html(PDF, b"<p>Published program; no dates or seats.</p>")
+
+        def search(city, level, year, focus):
+            urls = (
+                ["https://club.example.org/", clinic]
+                if focus == "overview"
+                else ["https://another.example.org/", "https://another.example.org/lessons"]
+            )
+            return [{"url": u, "title": "Tennis club"} for u in urls]
+
+        reader = AsyncMock(side_effect=read)
+        backend = PublicSourceBackend(
+            Mock(extract=AsyncMock(return_value=())),
+            reader=reader,
+            searcher=AsyncMock(side_effect=search),
+        )
+        request = DiscoveryRequest(
+            city="Example City", level="3.0", start=date(2030, 1, 1), timezone="UTC"
+        )
+        state = ResearchState(request, backend, DiscoveryLimits())
+        await state.search_required()
+        await state.advance_required_reads()
+        assert [call.args[0] for call in reader.await_args_list] == [clinic, PDF]
+        assert state.read_attempts == 2
+        assert state.unattempted_search_groups()
+        assert not state.documents[identity(PDF)].records
 
     asyncio.run(scenario())

@@ -121,6 +121,7 @@ class SourceDocument(EvidenceModel):
     links: tuple[SourceRef, ...] = Field(default=(), max_length=16)
     required_ids: tuple[SourceID, ...] = Field(default=(), max_length=8)
     navigation_ids: tuple[SourceID, ...] = Field(default=(), max_length=6)
+    clinic_download_id: SourceID | None = None
     reference_ids: tuple[SourceID, ...] = Field(default=(), max_length=6)
     records: tuple[SessionEvidence, ...] = Field(default=(), max_length=64)
     partial: bool = False
@@ -135,6 +136,11 @@ class SourceDocument(EvidenceModel):
             raise ValueError("Required sources must be discovered links")
         if not set(self.navigation_ids) <= {link.id for link in self.links}:
             raise ValueError("Navigation sources must be discovered links")
+        if (
+            self.clinic_download_id is not None
+            and self.clinic_download_id not in self.navigation_ids
+        ):
+            raise ValueError("A clinic download must be discovered navigation")
         if not set(self.reference_ids) <= {link.id for link in self.links}:
             raise ValueError("Facility references must be discovered links")
         if self.evidence_unavailable and (self.records or not self.partial or not self.links):
@@ -714,7 +720,14 @@ class ResearchState:
             if groups
             else set(self.unattempted_navigation_ids())
         )
-        return tuple(sorted(priority | pending_details))
+        return tuple(sorted(priority | pending_details | self.pending_clinic_downloads()))
+
+    def pending_clinic_downloads(self) -> set[str]:
+        return (
+            {doc.clinic_download_id for doc in self.documents.values() if doc.clinic_download_id}
+            - self.documents.keys()
+            - self.failed_sources
+        )
 
     def available_read_ids(self) -> tuple[str, ...]:
         if self.read_attempts >= self.limits.reads:
@@ -751,6 +764,8 @@ class ResearchState:
             details = self.required_source_ids() - self.documents.keys() - self.failed_sources
             if len(details) == 1:
                 sources = tuple(details)
+            elif not details and len(downloads := self.pending_clinic_downloads()) == 1:
+                sources = tuple(downloads)
             elif not details and (clinic := self.paired_clinic_id()):
                 sources = (clinic,)
             elif sources and set(sources) == set(self.unattempted_navigation_ids()):

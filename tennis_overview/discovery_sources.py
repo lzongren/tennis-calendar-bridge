@@ -541,6 +541,11 @@ class PublicSourceBackend:
                 links=tuple(linked.values()),
                 required_ids=tuple(dict.fromkeys(required)),
                 navigation_ids=tuple(dict.fromkeys(navigation)),
+                clinic_download_id=(
+                    identity(download.url)
+                    if download and identity(download.url) in navigation
+                    else None
+                ),
                 reference_ids=tuple(dict.fromkeys(references)),
                 partial=partial,
                 evidence_unavailable=evidence_unavailable,
