@@ -85,7 +85,7 @@ def clinic_grid_courses(page: Page, start: date) -> list[dict[str, Any]] | None:
                     "source_url": page.url,
                     "signup_url": page.url,
                     "sessions": [],
-                    "schedule_basis": "unresolved",
+                    "schedule_basis": "published_weekly_slot",
                     "schedule_note": f"{season[0]}, {since[0]}. Published weekly slot; confirm the date with the club.",
                 }
             )

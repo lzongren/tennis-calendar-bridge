@@ -48,6 +48,7 @@ def test_column_ownership_and_layout_change():
         "Adult clinic (3.0) | Wednesday 4:00p-5:30p",
     ]
     assert not rows[0]["sessions"]
+    assert rows[0]["schedule_basis"] == "published_weekly_slot"
     assert rows[0]["price"] == "$15 resident, $25 non-resident"
     assert clinic_grid_courses(grid(), date(2030, 8, 1)) == []
     assert clinic_grid_courses(grid(), date(2031, 11, 1)) == []
