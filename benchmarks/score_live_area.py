@@ -43,6 +43,7 @@ def diagnose(report: dict[str, Any], reference: Reference) -> str:
     }
     for stage, outcome in (
         ("extracted", "extracted"),
+        ("occurrence_level_unverified", "occurrence_level_unverified"),
         ("read_ok", "read_not_extracted"),
         ("venue_detail_match", "matched_before_admission"),
         ("venue_detail_mismatch", "detail_failed_occurrence_match"),

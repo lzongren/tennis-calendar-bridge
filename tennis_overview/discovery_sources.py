@@ -338,12 +338,18 @@ class PublicSourceBackend:
                             sessions=(detail_slot,),
                             evidence="Public event detail: Starts, Ends, Registration fee, Spots left",
                         )
+                        missing_level = bool(re.search(r"[1-7]\.\d", request.level)) and not bool(
+                            re.search(r"[1-7]\.\d", player.level)
+                        )
+                        if missing_level:
+                            self.observed("occurrence_level_unverified", page.url)
                         courses = (
                             (candidate,)
                             if (
                                 request.start
                                 <= detail_slot.starts_at.date()
                                 < request.start + timedelta(days=28)
+                                and not missing_level
                                 and matches_level(candidate.model_dump(), request.level)
                                 and (
                                     source.venue_slot is None
@@ -356,13 +362,7 @@ class PublicSourceBackend:
                                 )
                                 and (
                                     not source.directory_club
-                                    or (
-                                        detail_slot.starts_at.date() == request.start
-                                        and (
-                                            not re.search(r"[1-7]\.\d", request.level)
-                                            or bool(re.search(r"[1-7]\.\d", player.level))
-                                        )
-                                    )
+                                    or detail_slot.starts_at.date() == request.start
                                 )
                             )
                             else ()

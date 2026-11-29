@@ -12,7 +12,8 @@ from tennis_overview.public_web import page_from_html
 
 URL = "https://player.courtreserve.com/players/events/e-123"
 HTML = b"""
-<header><h1>Adult drills</h1></header><p>Level: NTRP 3.0</p><dl>
+<header><h1>Adult drills</h1></header><section><h2>About this event</h2>
+<p>Level: NTRP 3.0</p></section><dl>
 <dt>Sport</dt><dd>Tennis</dd><dt>Type</dt><dd>Adult tennis</dd>
 <dt>Starts</dt><dd><time datetime="2030-04-03T18:00:00-07:00"></time></dd>
 <dt>Ends</dt><dd><time datetime="2030-04-03T19:30:00-07:00"></time></dd>
@@ -66,6 +67,31 @@ def test_invalid_or_ambiguous_counts_are_not_registration_evidence(body: bytes) 
 
 def test_copied_content_does_not_gain_registration_authority() -> None:
     assert page_from_html("https://example.org/players/events/e-123", HTML).player_event is None
+
+
+@pytest.mark.parametrize("club", ["", "Example Club"])
+@pytest.mark.parametrize(
+    "title, expected",
+    [
+        ("Adult Intermediate", False),
+        ("UTR 3.0", False),
+        ("Adult NTRP 2.5-3.5", True),
+        ("Adult NTRP 4.5+", False),
+    ],
+)
+def test_numeric_request_requires_rating_regardless_of_route(club: str, title: str, expected: bool):
+    body = HTML.replace(b"<p>Level: NTRP 3.0</p>", b"").replace(b"Adult drills", title.encode())
+    body += b"<section><h2>More programs</h2><p>Level: NTRP 3.0</p></section>"
+    page = page_from_html(URL, body)
+    trace = []
+    backend = PublicSourceBackend(
+        AsyncMock(), reader=AsyncMock(return_value=page), trace=lambda s, u: trace.append(s)
+    )
+    ref = backend.register(URL, "", 0)
+    assert ref
+    backend.sources[ref.id].directory_club = club
+    assert bool(asyncio.run(backend.read(ref.id, REQUEST)).records) == expected
+    assert ("occurrence_level_unverified" in trace) == ("NTRP" not in title)
 
 
 def test_trace_distinguishes_search_hits_admission_and_extraction() -> None:
