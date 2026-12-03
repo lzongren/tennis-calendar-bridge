@@ -162,3 +162,89 @@ def test_realistic_source_html_reaches_calendar_and_week_navigation(
             expect(page.locator("#calendar .course")).to_have_count(4)
         assert errors == []
         browser.close()
+
+
+@pytest.mark.parametrize("width", [390, 1280])
+def test_undated_only_result_is_visible_without_a_spurious_calendar(width):
+    from tennis_overview.discovery_ui import discovery_html
+
+    cfg = Config(AppConfig(base_path="/tennis", timezone="America/Los_Angeles"), [], "test")
+    base = {
+        "query": "Example City",
+        "level": "3.0",
+        "timezone": cfg.app.timezone,
+        "status": "ready",
+    }
+    course = {
+        "title": "Evening clinic | Monday 6:00p-7:30p",
+        "level": "3.0",
+        "source_url": "https://club.example.org/timetable.pdf",
+        "signup_url": "https://club.example.org/timetable.pdf",
+        "evidence": "MON 6-7:30p 3.0",
+        "price": "$15 resident, $25 non-resident",
+        "sessions": [],
+        "spots_left": None,
+        "schedule_basis": "published_weekly_slot",
+        "schedule_note": "Confirm the date with the club.",
+    }
+
+    def result(courses):
+        return {"courses": courses, "sources": [], "partial": True, "checked_at": NOW.isoformat()}
+
+    dated = {
+        **course,
+        "schedule_basis": "published_dates",
+        "sessions": [
+            {"starts_at": "2026-10-26T18:00:00-07:00", "ends_at": "2026-10-26T19:30:00-07:00"}
+        ],
+    }
+    data = {
+        "enabled": True,
+        "locations": [
+            {**base, "id": 1, "result": result([course])},
+            {
+                **base,
+                "id": 2,
+                "result": result([dated, {**course, "schedule_basis": "unresolved"}]),
+            },
+            {**base, "id": 3, "status": "error", "error": "Search unavailable", "result": None},
+            {
+                **base,
+                "id": 4,
+                "status": "error",
+                "error": "Search unavailable",
+                "result": result([dated]),
+            },
+        ],
+    }
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel=os.getenv("PLAYWRIGHT_CHANNEL") or None)
+        page = browser.new_page(viewport={"width": width, "height": 844}, locale="en-US")
+        page.clock.install(time=NOW)
+        page.route(
+            "**/tennis/discover",
+            lambda r: r.fulfill(content_type="text/html", body=discovery_html(cfg)),
+        )
+        page.route("**/tennis/api/discovery", lambda r: r.fulfill(json=data))
+        page.goto("https://app.example.org/tennis/discover")
+        expect(
+            page.get_by_role("heading", name="Published weekly times · Confirm dates")
+        ).to_be_visible()
+        expect(page.locator("#datedView")).to_be_hidden()
+        item = page.locator("#pending article")
+        expect(item).to_contain_text(course["price"])
+        expect(item).not_to_contain_text("spots left")
+        item.locator("summary").click()
+        expect(item.get_by_text(course["evidence"], exact=True)).to_be_visible()
+        page.locator("#locations").select_option("2")
+        expect(page.locator("#calendar .course")).to_have_count(1)
+        expect(page.locator("#datedView")).to_be_visible()
+        expect(page.get_by_role("heading", name="Unresolved schedules")).to_be_visible()
+        page.locator("#locations").select_option("3")
+        expect(page.locator("#error")).to_have_text("Search unavailable")
+        expect(page.locator("#emptyWeek")).not_to_be_visible()
+        page.locator("#locations").select_option("4")
+        expect(page.locator("#status")).to_contain_text("Last checked")
+        expect(page.locator("#calendar .course")).to_have_count(1)
+        expect(page.locator("#datedView")).to_be_visible()
+        browser.close()

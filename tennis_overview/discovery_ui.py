@@ -45,8 +45,8 @@ dialog{width:min(560px,calc(100% - 28px));border:1px solid #cbd5ce;border-radius
 <p id="status" class="muted small" role="status" aria-live="polite"></p>
 <p id="error" class="error" role="alert"></p>
 <p class="notice small">Published schedules, not confirmed bookings. Availability and prices must be confirmed with the club.</p>
-<div class="toolbar"><button id="prev" class="icon" aria-label="Previous week" title="Previous week">&#8592;</button><strong id="range" class="range"></strong><button id="next" class="icon" aria-label="Next week" title="Next week">&#8594;</button><button id="today">Today</button><span class="spacer"></span><div class="segment" aria-label="Course views"><button id="calendarMode" aria-pressed="true">Calendar</button><button id="listMode" aria-pressed="false">List</button></div></div>
-<div id="calendar" class="week"></div><p id="emptyWeek" class="muted" hidden>No source-backed sessions in this week.</p>
+<section id="datedView" aria-label="Dated sessions"><div class="toolbar"><button id="prev" class="icon" aria-label="Previous week" title="Previous week">&#8592;</button><strong id="range" class="range"></strong><button id="next" class="icon" aria-label="Next week" title="Next week">&#8594;</button><button id="today">Today</button><span class="spacer"></span><div class="segment" aria-label="Course views"><button id="calendarMode" aria-pressed="true">Calendar</button><button id="listMode" aria-pressed="false">List</button></div></div>
+<div id="calendar" class="week"></div><p id="emptyWeek" class="muted" hidden>No source-backed sessions in this week.</p></section>
 <section id="pending" class="pending"></section><section id="sources" class="sources"></section>
 <dialog id="locationDialog"><form id="locationForm"><h2>Add location</h2><label>City or area<input name="query" required maxlength="120" placeholder="San Jose, CA and nearby cities"></label><label>Skill level<input name="level" maxlength="80" placeholder="NTRP 3.0"></label><label>Time zone<input name="timezone" required value="__ZONE__"></label><label>Public course URLs (optional)<textarea name="sources" placeholder="https://club.example.com/adult-clinics"></textarea></label><div class="actions"><button type="button" data-close="locationDialog">Cancel</button><button class="primary" type="submit">Find courses</button></div></form></dialog>
 <dialog id="authDialog"><form id="authForm"><h2>Administrator access</h2><label>Admin token<input id="adminToken" type="password" required autocomplete="off"></label><div class="actions"><button type="button" data-close="authDialog">Cancel</button><button class="primary" type="submit">Continue</button></div></form></dialog>
@@ -69,7 +69,21 @@ function render(){const row=current(),result=row?.result;const today=localDay(),
 $('status').textContent=!enabled?'Course discovery is not configured.':!row?'No saved locations.':row.query+' · '+row.timezone+' · '+(row.status==='running'?'Checking public course pages…':row.status==='queued'?'Waiting to refresh…':row.status==='error'?'Refresh failed.':'Ready')+(result?' · Last checked '+stamp(result.checked_at):'');$('error').textContent=row?.error||'';
 const cal=$('calendar');cal.replaceChildren();cal.className=mode==='calendar'?'week':'list';let count=0;
 for(let i=0;i<7;i++){const d=new Date(begin);d.setUTCDate(d.getUTCDate()+i);const key=dayKey(d);const section=document.createElement('section');section.className='day'+(key===today?' today':'');section.append(text('h3',d.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'})));const sessions=[];for(const c of result?.courses||[])for(const s of c.sessions)if(s.starts_at.slice(0,10)===key)sessions.push([c,s]);sessions.sort((a,b)=>a[1].starts_at.localeCompare(b[1].starts_at));for(const [c,s] of sessions)section.append(courseNode(c,s));if(!sessions.length)section.append(text('span','No sessions','empty'));count+=sessions.length;cal.append(section)}$('emptyWeek').hidden=count>0;
-const pending=$('pending');pending.replaceChildren();const undated=(result?.courses||[]).filter(c=>!c.sessions.length);if(undated.length){pending.append(text('h2','Unresolved schedules'));for(const c of undated){const item=document.createElement('article');item.append(link(c.title,c.signup_url),text('p',[c.club,c.level,c.price].filter(Boolean).join(' · '),'small'));if(c.schedule_note)item.append(text('p',c.schedule_note,'small'));if(c.evidence)item.append(text('p',c.evidence,'small muted'));pending.append(item)}}
+const pending=$('pending');pending.replaceChildren();
+const courses=result?.courses||[],undated=courses.filter(c=>!c.sessions.length);
+$('datedView').hidden=!result || (undated.length>0 && undated.length===courses.length);
+for(const weekly of [true,false]){
+ const group=undated.filter(c=>(c.schedule_basis==='published_weekly_slot')===weekly);
+ if(!group.length)continue;
+ pending.append(text('h2',weekly?'Published weekly times · Confirm dates':'Unresolved schedules'));
+ for(const c of group){
+  const item=document.createElement('article');item.append(link(c.title,c.signup_url),text('p',[c.club,c.level,c.price].filter(Boolean).join(' · '),'small'));
+  if(c.schedule_note)item.append(text('p',c.schedule_note,'small'));
+  if(weekly&&c.evidence){const details=document.createElement('details');details.append(text('summary','Source text'),text('p',c.evidence,'small muted'));item.append(details)}
+  else if(c.evidence)item.append(text('p',c.evidence,'small muted'));
+  pending.append(item);
+ }
+}
 const sources=$('sources');sources.replaceChildren();if(result){sources.append(text('h2','Sources'));if(result.partial)sources.append(text('p','Partial results: not all sources or sessions were verified.','notice small'));for(const s of result.sources){const item=document.createElement('div');item.className='source';item.append(link(s.title||new URL(s.url).hostname,s.url),text('span',sourceStatus(s),'small muted'));sources.append(item)}}}
 async function load(){try{const r=await fetch(API,{cache:'no-store'});if(!r.ok)throw Error('Unable to load courses.');const data=await r.json();rows=data.locations;enabled=data.enabled;if(!rows.some(r=>r.id===selected))selected=rows[0]?.id||null;const picker=$('locations');picker.replaceChildren();for(const row of rows){const option=text('option',row.query+(row.level?' · '+row.level:''));option.value=row.id;picker.append(option)}if(selected)picker.value=selected;initialWeek();render()}catch(e){$('error').textContent=e.message}clearTimeout(pollTimer);pollTimer=setTimeout(load,rows.some(r=>['queued','running'].includes(r.status))?5000:60000)}
 async function authorize(){if(token)return token;$('authDialog').showModal();return new Promise(resolve=>authResolve=resolve)}

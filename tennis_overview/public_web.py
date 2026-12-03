@@ -114,6 +114,15 @@ def schedule_blocks(soup: BeautifulSoup, url: str) -> tuple[ScheduleBlock, ...]:
     return tuple(blocks[:80])
 
 
+def adult_clinic_path(path: str) -> bool:
+    words = set(re.findall(r"[a-z]+", path.casefold()))
+    return bool(
+        words & {"adult", "adults"}
+        and words & {"clinic", "clinics", "classes", "drills"}
+        and not words & {"pickleball", "padel", "golf", "junior", "youth", "camp", "pilates"}
+    )
+
+
 @dataclass(frozen=True)
 class PageLink:
     url: str

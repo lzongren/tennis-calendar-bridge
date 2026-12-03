@@ -12,6 +12,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date
 from enum import StrEnum
 from typing import Annotated, Literal, Protocol
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import Field, field_validator, model_validator
@@ -23,7 +24,7 @@ from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.usage import RunUsage, UsageLimits
 
 from .course_evidence import EvidenceModel, SessionEvidence, VerifiedSession, reconcile_session
-from .public_web import public_url
+from .public_web import adult_clinic_path, public_url
 
 Name = Annotated[str, Field(min_length=1, max_length=120)]
 SourceID = Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,80}$")]
@@ -120,6 +121,7 @@ class SourceDocument(EvidenceModel):
     links: tuple[SourceRef, ...] = Field(default=(), max_length=16)
     required_ids: tuple[SourceID, ...] = Field(default=(), max_length=8)
     navigation_ids: tuple[SourceID, ...] = Field(default=(), max_length=6)
+    clinic_download_id: SourceID | None = None
     reference_ids: tuple[SourceID, ...] = Field(default=(), max_length=6)
     records: tuple[SessionEvidence, ...] = Field(default=(), max_length=64)
     partial: bool = False
@@ -134,6 +136,11 @@ class SourceDocument(EvidenceModel):
             raise ValueError("Required sources must be discovered links")
         if not set(self.navigation_ids) <= {link.id for link in self.links}:
             raise ValueError("Navigation sources must be discovered links")
+        if (
+            self.clinic_download_id is not None
+            and self.clinic_download_id not in self.navigation_ids
+        ):
+            raise ValueError("A clinic download must be discovered navigation")
         if not set(self.reference_ids) <= {link.id for link in self.links}:
             raise ValueError("Facility references must be discovered links")
         if self.evidence_unavailable and (self.records or not self.partial or not self.links):
@@ -713,7 +720,16 @@ class ResearchState:
             if groups
             else set(self.unattempted_navigation_ids())
         )
-        return tuple(sorted(priority | pending_details))
+        if clinic := self.paired_clinic_id():
+            priority.add(clinic)
+        return tuple(sorted(priority | pending_details | self.pending_clinic_downloads()))
+
+    def pending_clinic_downloads(self) -> set[str]:
+        return (
+            {doc.clinic_download_id for doc in self.documents.values() if doc.clinic_download_id}
+            - self.documents.keys()
+            - self.failed_sources
+        )
 
     def available_read_ids(self) -> tuple[str, ...]:
         if self.read_attempts >= self.limits.reads:
@@ -723,6 +739,26 @@ class ResearchState:
             or self.unattempted_reference_ids()
             or tuple(sorted(self.registry.keys() - self.documents.keys() - self.failed_sources))
         )
+
+    def paired_clinic_id(self) -> str | None:
+        # Overlapping searches may put a homepage and its course page in different
+        # coverage groups. Preserve discovery order and cap this preference per run.
+        roots = set()
+        clinics: dict[str, set[str]] = {}
+        for search in self.searches.values():
+            for ref in search.sources:
+                u = urlsplit(ref.url)
+                if u.path in {"", "/"} and not u.query:
+                    roots.add(u.netloc)
+                elif adult_clinic_path(u.path):
+                    clinics.setdefault(u.netloc, set()).add(ref.id)
+        pairs = [
+            next(iter(ids)) for host, ids in clinics.items() if host in roots and len(ids) == 1
+        ]
+        for sid in pairs[:2]:
+            if sid not in self.documents and sid not in self.failed_sources:
+                return sid
+        return None
 
     async def advance_required_reads(self) -> list[dict[str, object]]:
         """Advance singleton coverage and known reference sets that fit the read budget."""
@@ -737,6 +773,10 @@ class ResearchState:
             details = self.required_source_ids() - self.documents.keys() - self.failed_sources
             if len(details) == 1:
                 sources = tuple(details)
+            elif not details and len(downloads := self.pending_clinic_downloads()) == 1:
+                sources = tuple(downloads)
+            elif not details and (clinic := self.paired_clinic_id()):
+                sources = (clinic,)
             elif sources and set(sources) == set(self.unattempted_navigation_ids()):
                 if preferred := self.preferred_registration_id(sources):
                     sources = (preferred,)
