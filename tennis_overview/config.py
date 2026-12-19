@@ -67,6 +67,7 @@ def load_config(path: str | None = None) -> Config:
     if not database_path:
         database_path = configured_database_path
 
+    regional_catalog = config_path.parent / "regional" / "course-regions.json"
     app = AppConfig(
         timezone=app_raw.get("timezone", "America/Los_Angeles"),
         database_path=database_path,
@@ -84,6 +85,10 @@ def load_config(path: str | None = None) -> Config:
         calendar_token=os.getenv("TENNIS_CALENDAR_TOKEN"),
         headless=_bool_from_env("TENNIS_HEADLESS", True),
         discovery_enabled=_bool_from_env("TENNIS_DISCOVERY_ENABLED", False),
+        regional_calendar_enabled=_bool_from_env("TENNIS_REGIONAL_CALENDAR_ENABLED", False),
+        course_import_token=os.getenv("TENNIS_COURSE_IMPORT_TOKEN", ""),
+        course_catalog_path=os.getenv("TENNIS_COURSE_CATALOG_PATH")
+        or (str(regional_catalog) if regional_catalog.is_file() else ""),
         discovery_agent_enabled=_bool_from_env("TENNIS_DISCOVERY_AGENT_ENABLED", False),
         discovery_api_url=os.getenv("TENNIS_DISCOVERY_API_URL", ""),
         discovery_model=os.getenv("TENNIS_DISCOVERY_MODEL", "tennis-discovery"),

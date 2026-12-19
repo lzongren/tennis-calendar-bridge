@@ -48,6 +48,7 @@ def main() -> int:
                 cutoffs=cutoffs,
                 weekly=weekly,
                 operators=operators if weekly is not None else None,
+                horizon=21 if request.get("days") == 21 else 7,
             )
             rows = hits + cutoffs[:4]
             print(

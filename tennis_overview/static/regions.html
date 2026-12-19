@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#104c41"><meta name="referrer" content="no-referrer">
+<title>Group classes | Tennis Calendar</title>
+<link rel="icon" href="__HOME__icons/icon-192.png">
+<style>
+*{box-sizing:border-box;letter-spacing:0}
+[hidden]{display:none!important}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;color:#172d27;background:#fafbf9}
+main,header>div{max-width:1660px;margin:auto;padding:0 26px}
+header{background:#104c41;color:white;padding:max(14px,env(safe-area-inset-top)) 0 14px}
+header>div,nav,.row,.tools,.tabs,.brand{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+header>div,.row{justify-content:space-between}
+.brand{font-weight:700;gap:9px;font-size:17px}.brand img{border-radius:6px}
+header a{color:white;text-decoration:none;font-size:14px}
+h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:18px}
+main{padding-top:26px;padding-bottom:56px}
+button,input,select{font:inherit;color:inherit;min-height:42px;max-width:100%}
+button,select{cursor:pointer}button{background:transparent;border:0;padding:6px 12px}
+button:hover,summary:hover{background:#edf3ed}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #d59235;outline-offset:2px}
+.tabs{margin:15px 0 18px;border-bottom:1px solid #d4dfd9;gap:8px}
+.tabs button{padding:9px 10px 12px;border-bottom:3px solid transparent;font-weight:600}
+.tabs [aria-pressed=true]{border-color:#08755f;color:#06634e}
+small,.muted{color:#596b64;font-size:13px}.tabs small{margin-left:6px}
+.tools{gap:12px;margin-bottom:22px}
+.period{display:flex;gap:2px;background:#e9eeea;border-radius:7px;padding:3px}
+.period button{border-radius:5px;font-size:14px;min-height:36px}
+.period [aria-pressed=true]{background:white;color:#095d4d;box-shadow:0 1px 4px #13271e24;font-weight:650}
+select,input{background:white;padding:8px 10px;border:1px solid #cdd7d1;border-radius:6px;min-width:0}
+input{flex:1;max-width:340px}
+.split{display:grid;grid-template-columns:215px minmax(0,1fr);gap:22px;align-items:start}
+aside{min-width:0}aside h2{margin:4px 0 12px}
+#clubs{display:grid;gap:3px}
+#clubs button{display:block;text-align:left;border-radius:6px;width:100%;padding:12px;overflow-wrap:anywhere;border-left:3px solid transparent}
+#clubs [aria-pressed=true]{background:#e1f1e9;border-color:#097a62}
+#clubs small{display:block;margin-top:4px}
+#clubs .swatch strong::before{content:'';display:inline-block;width:9px;height:12px;background:var(--accent);border-radius:2px;margin-right:7px;vertical-align:-1px}
+.venue-0{--accent:#147c6c;--tint:#d7f2ea;--ink:#075448}
+.venue-1{--accent:#3975cc;--tint:#dfedff;--ink:#1f4e91}
+.venue-2{--accent:#b97d10;--tint:#fff0c9;--ink:#784500}
+.venue-3{--accent:#8651c2;--tint:#f0e5fc;--ink:#613798}
+.venue-4{--accent:#cc535d;--tint:#ffe5e6;--ink:#902e41}
+.venue-5{--accent:#59882d;--tint:#e5f2d5;--ink:#365916}
+.venue-6{--accent:#18859f;--tint:#dbf3fb;--ink:#16586e}
+.venue-7{--accent:#be661c;--tint:#ffeadb;--ink:#863f10}
+summary{cursor:pointer;padding:12px 0;color:#53665c;font-size:14px}
+#missing a{display:block;color:#415b54;margin:8px 0;overflow-wrap:anywhere}
+#days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0}
+#days button{background:white;border:1px solid #dce3de;border-radius:6px;padding:6px 8px;display:flex;align-items:flex-start;flex-direction:column;gap:3px;min-height:98px;min-width:0;text-align:left}
+#days button:disabled{cursor:default;opacity:.65}
+#days button.today{border-color:#0c715d;box-shadow:inset 0 2px #0c715d}
+#days .weekdate{display:flex;gap:5px;align-items:baseline}
+.morning{--accent:#dc900d;--tint:#fff1ca;--ink:#764800}
+.afternoon{--accent:#148979;--tint:#d7f3ec;--ink:#08594f}
+.evening{--accent:#6868c9;--tint:#e9e8ff;--ink:#403c97}
+#times{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+#times button{display:flex;align-items:center;justify-content:center;gap:7px;font-size:14px;font-weight:600;border:1px solid transparent;border-radius:6px;min-height:38px;padding:5px 10px}
+#times button:not(:first-child)::before{content:'';width:10px;height:10px;border-radius:2px;background:var(--accent)}
+#times button[aria-pressed=true]{background:var(--tint,#e0ede6);color:var(--ink,#104c41);border-color:currentColor}
+#times small{font-weight:400;color:inherit}
+#days .breakdown{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin-top:auto}
+.breakdown span{font-size:13px;font-variant-numeric:tabular-nums;font-weight:650;background:var(--tint);color:var(--ink);border-bottom:3px solid var(--accent);border-radius:3px;text-align:center;padding:2px 0}
+.breakdown .none{background:transparent;border-color:#b8c6bf;color:inherit;opacity:.6}
+#clubinfo{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:#4b6359;margin:6px 0}
+#clubinfo a{color:#086752}
+#clubs button small:last-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#clubs button{min-width:0}
+#clubs{grid-template-columns:minmax(0,1fr)}
+#clubinfo:empty{display:none}
+#days button:hover{border-color:#08755f}
+#days button[aria-pressed=true]{background:#104c41;color:white;border-color:#104c41}
+#days button[aria-pressed=true] small{color:#e5f6ee}
+#days small,#days strong{display:block}#days strong{font-size:19px}
+#days .quiet{color:#72847d;background:#f3f5f3}
+.day{background:#eaf0ec;padding:8px 12px;font-size:14px;border-block:1px solid #d9e3dc}
+article{display:grid;grid-template-columns:136px minmax(0,1fr) minmax(145px,24%);gap:14px;padding:15px 12px;background:white;border-bottom:1px solid #dce4de;overflow-wrap:anywhere}
+article a{color:#096653;font-weight:650;text-underline-offset:3px}article small{display:block;margin-top:4px}
+article time{font-variant-numeric:tabular-nums;font-weight:650;font-size:15px;align-self:start;background:var(--tint);color:var(--ink);border-left:4px solid var(--accent);border-radius:4px;padding:8px 10px;line-height:1.35}
+article time small{color:inherit;font-weight:500;margin-top:1px}
+article time .part{font-size:12px;font-weight:700;margin:0 0 4px}
+.open{color:#056449;font-weight:650}.warn{color:#915310}
+#meta{margin:4px 0 0}#alert:not(:empty){background:#fff2d9;color:#804b0b;padding:10px;margin-bottom:14px}
+#list>p{padding:24px 0}.cost{font-size:14px}.cost a{font-size:13px;display:inline-block;margin-top:6px}
+.clubpicker{display:none}#results{min-width:0}
+.modes{margin-left:auto}.modes button{min-width:66px}
+#jump{margin:12px 0 0 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;max-width:100%}
+#jump button{display:grid;place-items:center;gap:1px;min-width:46px;padding:3px 6px;border-radius:5px;font-weight:650;line-height:1.15}
+#jump small{font-size:12px;font-weight:500;color:inherit}
+#jump .visible{background:#e0f0e9;color:#075945}
+#jump button:hover{background:#cce6db}
+#week{--axis:56px;--hour:108px;--lane:192px;max-height:76dvh;overflow:auto;margin:12px 0;border:1px solid #ccdcd4;border-radius:7px;scroll-padding:70px 0 10px var(--axis);background:white}
+.timeline{position:relative;display:grid;grid-template-columns:var(--axis) var(--days);min-width:calc(var(--axis) + var(--units) * var(--lane));font-size:13px}
+.timeline>div:not(:last-child){border-right:1px solid #dbe5df}
+.day-heading,.corner{position:sticky;top:0;z-index:2;padding:7px 10px;background:#f3f7f4;font-weight:650;border-bottom:1px solid #c7d8cf}
+.day-label{display:block;width:max-content;position:sticky;left:calc(var(--axis) + 10px)}
+.day-heading small{display:block;font-weight:400;font-size:12px}
+.day-heading.today,.day-heading.today small{background:#104c41;color:white}
+.corner,.hours{position:sticky;left:0;color:#53665c;font-size:12px;background:#f7faf8}
+.corner{z-index:3;display:grid;place-content:center}
+.hours{z-index:1;padding:14px 0;font-variant-numeric:tabular-nums}
+.hour,.end-tick{text-align:right;padding-right:6px}
+.hour{height:var(--hour);background:var(--tint);color:var(--ink);border-left:3px solid var(--accent)}
+.end-tick{height:0}
+.hours span{display:block;transform:translateY(-50%);border-radius:3px;background:inherit}
+.track{position:relative;margin:14px 0;background:linear-gradient(to bottom,#cedbd4 1px,transparent 1px,transparent 50%,#ecf0ee 50%,#ecf0ee calc(50% + 1px),transparent calc(50% + 1px)) 0 0/100% var(--hour);box-shadow:0 1px #cedbd4}
+.track.today{background-color:#f6fbf7}.track.past{background-color:#f2f5f3}
+.slot{position:absolute;container-type:size}
+.session{display:block;width:100%;height:100%;min-height:0;overflow:clip;text-align:left;
+ padding:4px 7px;border:1px solid white;border-left:3px solid var(--accent);border-radius:5px;background:var(--tint);color:var(--ink);font-size:13px;line-height:1.22}
+.session:hover{box-shadow:inset 0 0 0 1px var(--accent);filter:brightness(.97)}
+.session:focus-visible{outline-offset:-3px}
+.session-copy{display:flex;flex-direction:column;gap:1px;position:sticky;left:calc(var(--axis) + 10px);width:min(100%,280px);height:100%}
+.session .name{color:#192f28;font-weight:650;overflow-wrap:anywhere}
+.session time{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.session .venue,.session b{font-size:12px}
+.session.untimed{border-block:1px dashed var(--accent);background:white}
+@container (height < 100px){
+ .session{font-size:12px;padding:2px 4px}
+ .session b{display:none}
+}
+@container (height < 74px){
+ .session .venue{display:none}
+ .session-copy{gap:0}
+}
+@container (height < 48px){
+ .session{padding-block:0;font-size:11px}
+ .session-copy{flex-direction:row;gap:4px;align-items:center}
+ .session .name{order:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+#peek{position:fixed;z-index:5;pointer-events:none;max-width:min(310px,90vw);padding:10px 12px;border-radius:6px;background:#16372f;color:white;font-size:13px;overflow-wrap:anywhere;box-shadow:0 3px 12px #172d2729}
+#peek strong{display:block;margin-bottom:4px}
+#week>p{padding:28px 14px;text-align:center}
+.details{min-height:0;color:#06614e;font-weight:650;text-decoration:underline;text-underline-offset:3px;text-align:left;padding:0}
+.cost .details{margin-top:6px;font-size:13px}
+dialog{border:0;border-radius:8px;padding:0;width:min(430px,92%);color:inherit;overflow-wrap:anywhere}
+dialog::backdrop{background:#0b211c70}
+dialog .row{background:var(--tint);color:var(--ink);padding:10px 16px;font-weight:650}
+dialog .row button{font-size:24px;padding:0;width:42px;border-radius:6px}
+#detail{padding:20px;display:grid;gap:9px}
+#detail time{font-size:19px;font-weight:700}
+#detail a{padding:11px 14px;background:#104c41;color:white;font-weight:600;border-radius:6px;text-decoration:none;text-align:center;margin-top:8px}
+#detail a:hover{background:#086450}
+@media(max-width:1220px){
+.split{display:block}aside{display:none}.clubpicker{display:block}
+}
+@media(max-width:1060px){
+#days button{padding-inline:4px}#days .weekdate{gap:3px}#days strong{font-size:17px}
+.breakdown span{font-size:11px}
+}
+@media(max-width:900px){
+main,header>div{padding-inline:16px}.split{display:block}aside{display:none}.clubpicker{display:block}
+input{max-width:none}.tools{gap:8px}.tools>*{flex:1 1 40%}.tools .period,.tools .clubpicker{flex-basis:100%}.period button{flex:1}
+article{grid-template-columns:94px minmax(0,1fr);gap:6px 12px;padding:12px 6px}.cost{grid-column:2}
+article time{font-size:14px;padding:7px 6px}article time small{font-size:12px}
+.tabs{gap:0}.tabs button{flex:auto;font-size:14px;padding-inline:5px}
+h1{font-size:24px}header>div,nav{gap:9px}main{padding-top:17px}
+#week{--axis:48px;max-height:71dvh}
+#jump{margin-top:4px;width:100%}#jump button{min-width:0;padding-inline:1px}#times{width:100%}
+#period{flex-wrap:wrap}#period button{flex:1 1 45%;white-space:nowrap;font-size:13px}
+#days{gap:3px}#days button{align-items:center;padding:6px 0;min-height:82px}#days .weekdate{display:block;text-align:center}#days small{font-size:11px}#days strong{font-size:16px}
+#times{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:3px}
+#times button{font-size:12px;padding:4px;gap:4px;min-height:44px;flex-wrap:wrap}#times small{display:none}
+#days .breakdown{gap:2px;padding-inline:2px}.breakdown span{color:transparent;line-height:0;padding:0;height:6px;background:var(--accent);border:0;border-radius:1px;overflow:hidden}
+.breakdown .none{background:#bac7c1;color:transparent;opacity:.35}
+.compact span{display:none}
+.row{gap:4px}.period button{padding-inline:5px}.brand{font-size:16px}header a{font-size:13px}
+}
+</style></head>
+<body><header><div><span class="brand"><img src="__HOME__icons/icon-192.png" width="30" height="30" alt="">Tennis Calendar</span>
+<nav><a href="__HOME__">My schedule</a><a href="__HOME__discover?manage=1">Manage regions</a></nav></div></header>
+<main>
+<div class="row"><h1>Adult group classes</h1>
+<div class="period modes" id="mode" role="group" aria-label="View">
+<button aria-pressed="true" data-mode="week">Week</button><button aria-pressed="false" data-mode="list">List</button>
+</div></div>
+<p class="muted" id="meta" role="status">Checking saved regions…</p>
+<div id="regions" class="tabs" role="group" aria-label="Regions"></div>
+<div id="alert" role="alert"></div>
+<div class="tools">
+<div class="period" id="period" role="group" aria-label="Dates"></div>
+<select class="clubpicker" id="venue" aria-label="Club"></select>
+<select id="filter" aria-label="Availability"><option value="all">All sessions</option><option value="calendar">Dated &amp; term</option><option value="register">Registration shown</option><option value="open">Spots reported</option><option value="dated">Verified dates</option><option value="term">Term schedules</option><option value="guest">Guest checkout</option><option value="weekly">Weekly schedules</option></select>
+<input id="search" type="search" aria-label="Search clubs or classes" placeholder="Search">
+</div>
+<div class="split">
+<aside><h2>Clubs</h2><div id="clubs"></div></aside>
+<section id="results"><div class="row"><h2 id="range"></h2><span id="total" class="muted"></span></div>
+<div id="clubinfo"></div>
+<div class="row">
+<div id="times" role="group" aria-label="Start time">
+<button aria-pressed="true" data-part="">All day</button>
+<button aria-pressed="false" class="morning" data-part="morning" title="Before noon">Morning <small>before 12</small></button>
+<button aria-pressed="false" class="afternoon" data-part="afternoon" title="Noon to 5 PM">Afternoon <small>12–5</small></button>
+<button aria-pressed="false" class="evening" data-part="evening" title="From 5 PM">Evening <small>5 PM+</small></button>
+</div>
+<div id="jump" role="group" aria-label="Jump to date"></div>
+</div>
+<div id="week" role="region" aria-label="Weekly class calendar" tabindex="0"></div>
+<div id="days" role="group" aria-label="Filter by date" hidden></div>
+<div id="list"></div>
+<details id="missing"><summary></summary><div></div></details></section>
+</div></main>
+<div id="peek" hidden aria-hidden="true"></div>
+<dialog id="session" aria-labelledby="className">
+<div class="row"><span id="classDate"></span><button aria-label="Close" type="button">×</button></div>
+<div id="detail"></div>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const node=(tag,label,cls='')=>{const el=document.createElement(tag);el.textContent=label;el.className=cls;return el};
+function button(label,active,click){const b=node('button',label);b.setAttribute('aria-pressed',active);b.onclick=click;return b}
+function link(title,url){
+ const a=node('a',title);
+ try{const u=new URL(url);if(u.protocol==='https:'&&!u.username&&!u.password){a.href=u.href;a.target='_blank';a.rel='noopener noreferrer'}}catch{}
+ return a
+}
+const date=d=>new Date(d+'T12:00:00Z');
+function add(d,n){const x=date(d);x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)}
+const fmt=(d,opts)=>date(d).toLocaleDateString('en-US',{...opts,timeZone:'UTC'});
+const short=d=>fmt(d,{month:'short',day:'numeric'});
+function clock(s){return new Date('2000-01-01T'+s+':00Z').toLocaleTimeString('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'})}
+const parts=['morning','afternoon','evening'];
+const partOf=start=>start<'12:00'?'morning':start<'17:00'?'afternoon':'evening';
+let timeFilter='',mode='week';
+let regions=[],active=Number(new URLSearchParams(location.search).get('region')||localStorage.getItem('tennis.region')),period=4,club='',day='';
+const timeRange=o=>clock(o.start)+(o.end?' – '+clock(o.end):'');
+const level=o=>o.level?.startsWith('UTR')?o.level+' · NTRP unverified':o.level||(/intro to tennis/i.test(o.title)?'Beginner':'Confirm level');
+function statusText(o,{open,fresh}){
+ if(open(o))return o.spots+(o.spots==='1'?' spot':' spots')+' at last check';
+ if(o.basis==='term')return 'Term schedule · Confirm availability';
+ if(o.basis==='weekly')return 'Weekly · Confirm date';
+ if(o.basis==='listed')return 'Listing · Confirm details';
+ if(o.basis==='inferred')return 'Confirm dates';
+ if(fresh(o)&&(o.availability==='full'||o.spots==='0'))return 'Full at last check'+(o.waitlist_count?' · '+o.waitlist_count+' waitlisted':'');
+ return 'Confirm availability'
+}
+// A dated row can still point at a whole club, series or PDF. Only promote
+// occurrence links matched at ingestion, not a guessed registration action.
+function destination(o){
+ const url=o.signup_url||o.url||'';
+ if(o.link_kind==='occurrence'||/^https:\/\/(?:player\.)?courtreserve\.com\/players\/events\/e-\d+$/.test(url))
+  return {url,label:'Event details ↗',exact:true};
+ if(/\.my\.accusportview\.com\/$/.test(url))return {url,label:'Club portal ↗'};
+ if(/\/Online\/Events\/List\//.test(url))return {url,label:'Club class list ↗'};
+ if(/\/Online\/Events\/Details\//.test(url))return {url,label:'Series dates ↗'};
+ if(/\.pdf(?:$|[?#])/i.test(url))return {url,label:'Schedule PDF ↗'};
+ return {url,label:'Program page ↗'}
+}
+function showSession(o,context){
+ const box=$('session'),body=$('detail'),title=node('h2',o.title);
+ title.id='className';
+ box.className=partOf(o.start);
+ $('classDate').textContent=fmt(o.date,{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+ body.replaceChildren(title,node('time',timeRange(o)),node('strong',o.venue),node('p',level(o),'muted'),
+   node('p',o.price||'Confirm price'),node('p',statusText(o,context),context.open(o)?'open':'warn'));
+ if(context.fresh(o)&&o.access&&o.access!=='Not verified')body.append(node('p',o.access));
+ if(o.checked_at)body.append(node('small','Checked '+new Date(o.checked_at).toLocaleString('en-US',{timeZone:context.zone,dateStyle:'medium',timeStyle:'short'})));
+ const {label,url}=destination(o),source=link(label,url);
+ if(source.href)body.append(source);
+ box.showModal()
+}
+$('session').querySelector('button').onclick=()=>$('session').close();
+$('session').onclick=e=>{if(e.target===$('session'))$('session').close()};
+function classLink(o,context,label){
+ const target=destination(o);
+ if(target.exact)return link(label||target.label,target.url);
+ const button=node('button',label||'Class details','details');
+ button.setAttribute('aria-haspopup','dialog');
+ button.onclick=()=>showSession(o,context);
+ return button
+}
+function minutes(value){
+ const [hour,minute]=value.split(':').map(Number);
+ return hour*60+minute
+}
+function slotFor(o){
+ const start=minutes(o.start);
+ const end=o.end==='00:00'?1440:o.end?minutes(o.end):NaN;
+ // A missing finish gets a small dashed start marker, not an invented class length.
+ const timed=end>start&&end<=1440;
+ return {o,start,end:timed?end:Math.min(start+15,1440),timed}
+}
+function layoutDay(items){
+ // Half-open intervals: an ending class frees its lane at that exact minute.
+ const slots=items.map(slotFor).sort((a,b)=>a.start-b.start||b.end-a.end);
+ let lanes=[],groupEnd=0,peak=0;
+ function sizeGroup(){
+  for(const lane of lanes)for(const item of lane){
+   // Grow into unused lanes only when clear for the entire interval.
+   let right=item.lane+1;
+   while(right<lanes.length&&!lanes[right].some(x=>x.start<item.end&&x.end>item.start))right++;
+   item.left=item.lane/lanes.length;
+   item.width=(right-item.lane)/lanes.length
+  }
+ }
+ for(const item of slots){
+  if(item.start>=groupEnd){sizeGroup();lanes=[]}
+  let lane=lanes.findIndex(column=>column.at(-1).end<=item.start);
+  if(lane<0){lane=lanes.length;lanes.push([])}
+  item.lane=lane;
+  lanes[lane].push(item);
+  peak=Math.max(peak,lanes.length);
+  groupEnd=Math.max(groupEnd,item.end)
+ }
+ sizeGroup();
+ return {slots,peak}
+}
+// The full venue and course stay available even when a session is very short.
+function peek(tile,o,context){
+ const box=$('peek'),rect=tile.getBoundingClientRect();
+ box.replaceChildren(node('strong',o.title),node('div',o.venue+' · '+timeRange(o)),node('div',statusText(o,context)));
+ box.hidden=false;
+ const x=rect.right+8+box.offsetWidth<=innerWidth?rect.right+8:rect.left-box.offsetWidth-8;
+ box.style.left=Math.max(4,x)+'px';
+ box.style.top=Math.max(4,Math.min(innerHeight-box.offsetHeight-4,rect.top))+'px'
+}
+function hidePeek(){$('peek').hidden=true}
+document.addEventListener('scroll',hidePeek,true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hidePeek()});
+function sessionTile(item,context){
+ const {o,timed}=item;
+ const tile=node('button','','session '+context.color(o.venue)+(timed?'':' untimed'));
+ const time=node('time',timeRange(o));
+ time.dateTime=o.date+'T'+o.start;
+ const availability=context.open(o)?o.spots+' left':context.fresh(o)&&(o.availability==='full'||o.spots==='0')?'Full':'';
+ const copy=node('span','','session-copy');
+ copy.append(node('span',o.title,'name'),time,node('span',o.venue,'venue'));
+ if(availability)copy.append(node('b',availability));
+ tile.append(copy);
+ const label=[short(o.date),timeRange(o),timed?'':'End unknown',o.venue,o.title,level(o),statusText(o,context)];
+ tile.setAttribute('aria-label',label.filter(Boolean).join(' · '));
+ tile.setAttribute('aria-haspopup','dialog');
+ tile.onpointerenter=e=>{if(e.pointerType==='mouse')peek(tile,o,context)};
+ tile.onpointerleave=hidePeek;
+ tile.onclick=()=>{hidePeek();showSession(o,context)};
+ return tile
+}
+function renderWeek(rows,first,today,context){
+ hidePeek();
+ const week=$('week'),key=[active,first,club,timeFilter,$('filter').value,$('search').value].join('|');
+ const reset=week.dataset.key!==key;
+ week.dataset.key=key;
+ const jump=$('jump');
+ jump.replaceChildren();
+ const days=Array.from({length:7},(_,i)=>{
+  const date=add(first,i);
+  return {date,...layoutDay(rows.filter(o=>o.date===date))}
+ });
+ const timeline=node('div','','timeline');
+ // Size each day for its busiest instant, not for the number of starts or
+ // the available viewport. Empty days only need room for a date label.
+ const weights=days.map(d=>d.peak||0.65);
+ timeline.style.setProperty('--units',weights.reduce((a,b)=>a+b,0));
+ timeline.style.setProperty('--days',weights.map(n=>'minmax(0,'+n+'fr)').join(' '));
+ const corner=node('div','Time','corner');
+ timeline.append(corner);
+ for(const {date,slots} of days){
+  const heading=node('div','','day-heading');
+  const label=node('span',fmt(date,{weekday:'short',day:'numeric',month:'short'}),'day-label');
+  if(date===today){heading.classList.add('today');heading.setAttribute('aria-current','date')}
+  label.append(node('small',date<today?'Past':slots.length+(slots.length===1?' class':' classes')));
+  heading.append(label);
+  timeline.append(heading);
+  const shortcut=node('button','');
+  shortcut.append(node('small',fmt(date,{weekday:'short'})),node('span',String(Number(date.slice(-2)))));
+  shortcut.setAttribute('aria-label','Jump to '+fmt(date,{weekday:'long',month:'long',day:'numeric'}));
+  shortcut.onclick=()=>{week.scrollLeft=heading.offsetLeft-corner.offsetWidth};
+  jump.append(shortcut)
+ }
+ const all=days.flatMap(d=>d.slots);
+ if(all.length){
+  const start=Math.floor(Math.min(...all.map(s=>s.start))/60)*60;
+  const end=Math.ceil(Math.max(...all.map(s=>s.end))/60)*60;
+  const axis=node('div','','hours');
+  for(let m=start;m<=end;m+=60){
+   const time=String(m/60%24).padStart(2,'0')+':00';
+   const tick=node('div','',m===end?'end-tick':'hour '+partOf(time));
+   tick.append(node('span',clock(time).replace(':00','')));
+   axis.append(tick)
+  }
+  timeline.append(axis);
+  for(const {date,slots} of days){
+   const track=node('div','','track'+(date===today?' today':date<today?' past':''));
+   track.dataset.date=date;
+   track.setAttribute('role','group');
+   track.setAttribute('aria-label',fmt(date,{weekday:'long',month:'long',day:'numeric'}));
+   for(const item of slots){
+    const slot=node('div','','slot');
+    slot.style.top=100*(item.start-start)/(end-start)+'%';
+    slot.style.height=100*(item.end-item.start)/(end-start)+'%';
+    slot.style.left=item.left*100+'%';
+    slot.style.width=item.width*100+'%';
+    slot.append(sessionTile(item,context));
+    track.append(slot)
+   }
+   timeline.append(track)
+  }
+ }
+ week.replaceChildren(timeline);
+ if(!all.length)week.append(node('p','No matching classes this week.','muted'));
+ if(reset){week.scrollTop=0;week.scrollLeft=0}
+ highlightDates()
+}
+function highlightDates(){
+ const week=$('week'),corner=week.querySelector('.corner');
+ if(!corner||week.hidden)return;
+ const left=week.scrollLeft+corner.offsetWidth,right=week.scrollLeft+week.clientWidth;
+ week.querySelectorAll('.day-heading').forEach((heading,i)=>{
+  const start=heading.offsetLeft,end=start+heading.offsetWidth;
+  $('jump').children[i].classList.toggle('visible',start<right-1&&end>left+1)
+ })
+}
+$('week').addEventListener('scroll',highlightDates);
+new ResizeObserver(highlightDates).observe($('week'));
+function selectClub(name){club=name;day='';render()}
+function render(){
+ const region=regions.find(r=>r.id===active)||regions[0];
+ document.querySelector('.split').hidden=!region;
+ if(!region){$('meta').textContent='No saved regions. Add a location in Manage regions.';document.querySelector('.split').hidden=true;return}
+ active=region.id;
+ const now=new Date(),zone=region.timezone,today=now.toLocaleDateString('en-CA',{timeZone:zone}),time=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:zone});
+ const result=region.result,guide=result?.weekly_guide,stamp=result?.checked_at?new Date(result.checked_at):null;
+ const stale=region.status==='error'||!stamp||now-stamp>4*3600000;
+ const monday=add(today,-((date(today).getUTCDay()+6)%7));
+ const first=period===4?today:add(monday,Math.max(0,period-1)*7),last=add(first,period?6:20);
+ if(day && (day<first || day>last || day<today))day='';
+ const notices=(result?.warnings||[]).map(text=>text.replace(/^Unavailable: /,'Public page unavailable: '));
+ if(guide&&guide.end<last)notices.push('Latest dates not yet checked.');
+ if(region.status==='error')notices.unshift('Refresh failed. '+(result?'Previous timetable retained; seat counts hidden.':'No current results.'));
+ else if(region.status!=='ready')notices.unshift('Refreshing this region…');
+ else if(stale)notices.unshift('Older snapshot. Check availability with the club.');
+ $('alert').textContent=notices.join(' · ');
+ $('meta').textContent=[region.level,zone,stamp?'Checked '+stamp.toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:zone}):'Awaiting first check',result?.member_checked_at?'Edge '+new Date(result.member_checked_at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:zone}):'', 'Partial coverage'].filter(Boolean).join(' · ');
+ $('regions').replaceChildren(...regions.map(r=>button(r.query,r.id===active,()=>{active=r.id;localStorage.setItem('tennis.region',active);$('search').value='';$('filter').value='all';selectClub('')})));
+ const labels=['3 weeks','This week','Next week',short(add(monday,14))+' – '+short(add(monday,20)),'Next 7 days'];
+ const weekly=mode==='week';
+ $('period').replaceChildren(...(weekly?[4,1,2,3]:[0,1,2,3]).map(i=>button(labels[i],period===i,()=>{period=i;day='';render()})));
+ const fresh=o=>o.origin==='member'?!o.stale&&now-new Date(o.checked_at)<3600000:!stale;
+ const open=o=>fresh(o)&&o.basis==='dated'&&Number(o.spots)>0;
+ const inRange=(guide?.options||[]).filter(o=>o.date>=first&&o.date<=last&&(o.date>today||(o.date===today&&o.start>time)));
+ const query=$('search').value.trim().toLowerCase(),filter=$('filter').value;
+ const matched=inRange.filter(o=>(!timeFilter||partOf(o.start)===timeFilter)&&[o.title,o.venue,o.level].join(' ').toLowerCase().includes(query)&&
+ (filter==='all'||filter===o.basis||(filter==='calendar'&&['dated','term'].includes(o.basis))||(filter==='register'&&fresh(o)&&o.access==='Registration shown')||(filter==='open'&&open(o))||(filter==='guest'&&o.access==='Guest checkout')));
+ const known=new Map((result?.clubs||[]).map(v=>[v.club,v]));
+ const venues=[...new Set([...known.keys(),...inRange.map(o=>o.venue)])];
+ const color=v=>'venue-'+(venues.indexOf(v)%8);
+ if(!venues.includes(club))club='';
+ $('venue').replaceChildren(new Option('All clubs',''),...venues.map(v=>new Option(v,v)));$('venue').value=club;
+ $('clubs').replaceChildren(...['',...venues].map(v=>{
+  const options=matched.filter(o=>!v||v===o.venue),b=button('',v===club,()=>selectClub(v));
+  b.append(node('strong',v||'All clubs'),node('small',options.length+' options · '+options.filter(x=>x.basis==='dated').length+' dated'));
+  if(v){
+   if(weekly)b.className='swatch '+color(v);
+   const record=known.get(v);
+   const note=record?.checked===false?'Source unavailable':record?.note;
+   b.append(node('small',note||[...new Set(options.map(o=>o.title))].join(' · ')||'No matching times'));
+  }
+  return b
+ }));
+ const rows=matched.filter(o=>!club||o.venue===club);
+ const selected=known.get(club),info=$('clubinfo');info.replaceChildren();
+ if(selected){
+  const checked=selected.member_checked_at;
+  const note=checked?'Edge · '+new Date(checked).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:zone}):selected.checked?selected.note:'Source unavailable';
+  info.append(node('span',note),link('Club schedule ↗',selected.url));
+ }
+ $('range').textContent=short(first)+' – '+short(last);
+ const context={open,fresh,zone,color};
+ $('week').hidden=$('jump').hidden=!weekly;
+ $('days').hidden=$('list').hidden=weekly;
+ $('list').replaceChildren();
+ $('days').replaceChildren();
+ if(weekly)renderWeek(rows,first,today,context);
+ else $('week').replaceChildren();
+ for(let d=first;!weekly&&d<=last;d=add(d,1)){
+  const key=d,items=rows.filter(o=>o.date===d),count=items.length,b=button('',d===day,()=>{day=day===key?'':key;render()});
+  if(!count)b.className='quiet';
+  const heading=node('span','','weekdate');
+  heading.append(node('small',d===today?'Today':fmt(d,{weekday:'short'}) + (d.endsWith('-01')?' '+fmt(d,{month:'short'}):'')),node('strong',date(d).getUTCDate()));
+  const total=node('small',count||'–','compact');
+  if(count)total.append(node('span',count===1?' class':' classes'));
+  b.append(heading,total);
+  if(d<today)b.disabled=true;
+  if(d===today)b.classList.add('today');
+  const breakdown=node('span','','breakdown'),description=[];
+  for(const part of parts){
+   const subset=items.filter(o=>partOf(o.start)===part);
+   const band=node('span',subset.length||'–',subset.length?part:'none');
+   const label=subset.length+' '+part;
+   description.push(label);
+   band.title=[label,...new Set(subset.map(o=>o.venue+' · '+o.title))].join('\n');
+   breakdown.append(band)
+  }
+  if(count)b.append(breakdown);
+  b.setAttribute('aria-label',short(d)+': '+count+' sessions'+(count?', '+description.join(', '):''));
+  $('days').append(b)
+ }
+ const shown=rows.filter(o=>!day||day===o.date);
+ $('total').textContent=shown.length+' options · '+shown.filter(o=>o.basis==='dated').length+' verified dates · '+shown.filter(open).length+' with spots';
+ const list=$('list');let prev='';
+ if(!weekly&&!shown.length&&!selected?.note)list.append(node('p',guide?'No matching classes found in the checked sources.':'No course data yet.','muted'));
+ for(const o of weekly?[]:shown){
+  if(prev!==o.date){prev=o.date;list.append(node('h3',fmt(o.date,{weekday:'long',month:'long',day:'numeric'}),'day'))}
+  const item=document.createElement('article'),when=node('time',clock(o.start)),info=document.createElement('div'),cost=node('div',o.price||'Confirm price','cost');
+  const part=partOf(o.start);
+  when.className=part;
+  when.dateTime=o.date+'T'+o.start;
+  when.prepend(node('small',part[0].toUpperCase()+part.slice(1),'part'));
+  if(o.end)when.append(node('small','to '+clock(o.end)));
+  info.append(classLink(o,context,o.title),node('small',o.venue),node('small',level(o)));
+  const status=statusText(o,context);
+  cost.append(node('small',status,open(o)?'open':'warn'));
+  if(fresh(o) && o.access&&o.access!=='Not verified')cost.append(node('small',o.access));
+  cost.append(classLink(o,context));
+  item.append(when,info,cost);list.append(item)
+ }
+ const missing=(result?.operators||[]).filter(o=>!venues.some(v=>v.toLowerCase()===o.club.toLowerCase()));
+ $('missing').hidden=!missing.length;
+ $('missing').querySelector('summary').textContent=missing.length+' other listed clubs without matching times';
+ $('missing').querySelector('div').replaceChildren(...missing.map(o=>link(o.club+' · '+o.town,o.url)));
+}
+
+for(const control of $('mode').children)control.onclick=()=>{
+ mode=control.dataset.mode;
+ if(period===0||period===4)period=mode==='week'?4:0;
+ for(const el of $('mode').children)el.setAttribute('aria-pressed',el===control);
+ day='';render()
+};
+$('filter').onchange=$('search').oninput=()=>{day='';render()};
+for(const control of $('times').children)control.onclick=()=>{
+ timeFilter=control.dataset.part;
+ for(const el of $('times').children)el.setAttribute('aria-pressed',el===control);
+ render()
+};
+$('venue').onchange=e=>selectClub(e.target.value);
+
+async function load(){
+ try{
+  const response=await fetch('__HOME__api/discovery',{cache:'no-store'});
+  if(!response.ok)throw Error();
+  regions=(await response.json()).locations;
+  render()
+ }catch{$('alert').textContent='Cannot refresh the calendar. Check the connection.'}
+ setTimeout(load,regions.some(r=>['running','queued'].includes(r.status))?6000:60000)
+}
+load();
+</script></body></html>

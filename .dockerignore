@@ -12,6 +12,9 @@ data/
 .env
 .inference.env
 .browser.env
+.regional.env
+config/regional/
+edge-calendar/
 .vault-pass
 ansible/.vault-pass
 config/clubs.toml

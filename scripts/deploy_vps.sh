@@ -44,6 +44,9 @@ rsync -az --delete \
   --exclude ".vault-pass" \
   --exclude ".inference.env" \
   --exclude ".browser.env" \
+  --exclude ".regional.env" \
+  --exclude "edge-calendar/" \
+  --filter "P /config/regional/***" \
   --exclude "data/" \
   --exclude "ansible/inventory.yml" \
   --exclude "ansible/group_vars/**/vault.yml" \

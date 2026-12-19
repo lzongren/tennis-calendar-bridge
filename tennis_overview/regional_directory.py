@@ -28,6 +28,11 @@ OTHER = re.compile(
 GROUP = re.compile(
     r"\b(adult|clinic|drills?|doubles|group|tennis|strokes?|backhand|forehand|live ball)\b", re.I
 )
+YOUTH_OR_MAKEUP = re.compile(
+    r"\b(?:make[- ]?up|super (?:green|orange|red)|(?:tournament )?yellow (?:group|ball)|"
+    r"ages? \d+[-–]\d+|under \d+|\d+u|teen[s]?)\b",
+    re.I,
+)
 
 
 def read_listing(url: str) -> bytes:
@@ -77,6 +82,7 @@ def dated_cards(
     clubs: set[str],
     *,
     weekly: list[dict[str, str]] | None = None,
+    horizon: int = 7,
 ) -> list[tuple[int, str, str, str]]:
     """Unknown ratings are verified on the detail; never borrow adjacent card fields."""
     from .discovery import matches_level
@@ -100,11 +106,11 @@ def dated_cards(
             continue
         title = anchors[0].get_text(" ", strip=True)
         url = urljoin(ORIGIN, str(anchors[0]["href"]))
-        if not event_path(url) or not title or OTHER.search(title):
+        if not event_path(url) or not title or OTHER.search(title) or YOUTH_OR_MAKEUP.search(title):
             continue
         if not matches_level({"title": title}, level):
             continue
-        if weekly is not None and day <= start.date() < day + timedelta(days=7):
+        if weekly is not None and day <= start.date() < day + timedelta(days=horizon):
             # A listed price and start are public leads, not inventory or proof
             # of an end time, guest access, or an exact numeric rating.
             wanted = re.findall(r"[1-7]\.[05]", level)
@@ -158,6 +164,7 @@ def regional_courses(
     read: Callable[[str], bytes] = read_listing,
     cutoffs: list[dict[str, str]] | None = None,
     operators: list[dict[str, str]] | None = None,
+    horizon: int = 7,
     weekly: list[dict[str, str]] | None = None,
 ) -> list[dict[str, str]]:
     center = resolve_city(city)
@@ -191,7 +198,9 @@ def regional_courses(
         seen: set[str] = set()
         clubs = {club for town, _, club, _ in venues if town == slug}
         if operators is not None:
-            operators.extend({"club": c, "town": towns[slug]} for c in sorted(clubs))
+            operators.extend(
+                {"club": c, "town": towns[slug], "url": url} for t, _, c, url in venues if t == slug
+            )
         within_rank: dict[int, int] = defaultdict(int)
         while listing and listing not in seen and len(seen) < MAX_PAGES_PER_TOWN:
             seen.add(listing)
@@ -199,7 +208,9 @@ def regional_courses(
                 page = BeautifulSoup(read(listing), "html.parser")
             except (ValueError, OSError):
                 break
-            for rank, title, url, club in dated_cards(page, day, level, clubs, weekly=weekly):
+            for rank, title, url, club in dated_cards(
+                page, day, level, clubs, weekly=weekly, horizon=horizon
+            ):
                 hits.append((rank, within_rank[rank], meters, title, url, listing, club))
                 within_rank[rank] += 1
             following = next_listing(page, listing)
@@ -233,7 +244,7 @@ def regional_courses(
                     continue
                 heading = facility.find("h1")
                 if heading and heading.get_text(" ", strip=True).casefold() == club:
-                    dated_cards(facility, day, level, {club}, weekly=weekly)
+                    dated_cards(facility, day, level, {club}, weekly=weekly, horizon=horizon)
     unique: dict[str, dict[str, str]] = {}
     for _, _, _, title, url, listing, club in sorted(hits):
         unique.setdefault(url, {"url": url, "title": title, "listing": listing, "club": club[:240]})

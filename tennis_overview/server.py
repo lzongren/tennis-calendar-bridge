@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import calendar as calendar_module
+import hmac
 import json
 import struct
 import threading
@@ -28,6 +29,10 @@ PWA_THEME_COLOR = "#0e7c66"
 PWA_BACKGROUND_COLOR = "#f7f8f5"
 DASHBOARD_LOOKBACK = timedelta(days=1)
 DASHBOARD_END_GRACE = timedelta(minutes=15)
+GRID_STAGES = frozenset(
+    "start check retry opening window sport schedule day parsed upload accepted "
+    "loading timeout layout weekday navigation empty failed network rejected paused stopped".split()
+)
 
 
 class TennisServer(ThreadingHTTPServer):
@@ -75,7 +80,14 @@ class TennisRequestHandler(BaseHTTPRequestHandler):
         elif path == "/":
             self._handle_dashboard()
         elif path == "/discover":
-            self._send(discovery_html(self.server.config), "text/html; charset=utf-8")
+            if self.server.config.app.regional_calendar_enabled and "manage" not in parse_qs(
+                parsed.query
+            ):
+                from .region_ui import regional_html
+
+                self._send(regional_html(self.server.config), "text/html; charset=utf-8")
+            else:
+                self._send(discovery_html(self.server.config), "text/html; charset=utf-8")
         elif path == "/api/discovery":
             self._send_json(
                 {
@@ -124,6 +136,10 @@ class TennisRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/sync":
             self._handle_sync(parsed.query)
+        elif path == "/api/discovery/member-calendar":
+            self._import_calendar()
+        elif path == "/api/discovery/member-calendar/progress":
+            self._import_calendar(progress=True)
         elif path == "/api/discovery":
             self._handle_discovery()
         else:
@@ -132,6 +148,67 @@ class TennisRequestHandler(BaseHTTPRequestHandler):
     def log_message(self, fmt: str, *args: Any) -> None:
         # Request paths may contain personal calendar tokens; log no URL/query/header data.
         print(f"{self.address_string()} - {self.command}")
+
+    def _import_calendar(self, *, progress: bool = False) -> None:
+        app = self.server.config.app
+        key = app.course_import_token
+        if (
+            not app.regional_calendar_enabled
+            or not app.discovery_enabled
+            or len(key) < 32
+            or not key.isascii()
+            or key
+            in (
+                app.admin_token,
+                app.calendar_token,
+                app.discovery_api_key,
+                app.discovery_browser_key,
+            )
+            or not hmac.compare_digest(
+                self.headers.get("Authorization", "").encode(), ("Bearer " + key).encode()
+            )
+        ):
+            self._send_json({"error": "Unauthorized"}, HTTPStatus.UNAUTHORIZED)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if (
+                not 0 < length <= (256 if progress else 128000)
+                or self.headers.get("Transfer-Encoding")
+                or self.headers.get_content_type() != "application/json"
+            ):
+                raise ValueError
+            self.connection.settimeout(10)
+            body = self.rfile.read(length)
+            if progress:
+                # Do not log arbitrary page text, paths, exception messages or headers.
+                event = json.loads(body)
+                if type(event) is not dict or event.keys() != {"stage", "day", "count", "attempt"}:
+                    raise ValueError
+                stage, day = event["stage"], event["day"]
+                count, attempt = event["count"], event["attempt"]
+                if (
+                    stage not in GRID_STAGES
+                    or type(day) is not int
+                    or not 0 <= day <= 21
+                    or type(count) is not int
+                    or not 0 <= count <= 999
+                    or type(attempt) is not int
+                    or not 1 <= attempt <= 3
+                ):
+                    raise ValueError
+                print(
+                    f"club-grid stage={stage} day={day} count={count} attempt={attempt}", flush=True
+                )
+                self._send_json({"ok": True})
+                return
+            count = self.server.discovery.import_calendar(body)
+        except (OSError, ValueError, TypeError):
+            self._send_json(
+                {"error": "Invalid, stale or unsupported catalog"}, HTTPStatus.BAD_REQUEST
+            )
+            return
+        self._send_json({"accepted": count})
 
     def _handle_discovery(self) -> None:
         if not self._is_admin(""):

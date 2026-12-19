@@ -25,6 +25,7 @@ class RegistrationOccurrence:
     course: CourseCandidate | None
     availability: Availability
     waitlist_count: int | None
+    spots: int | None = None
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ class RegistrationObservation:
     waitlist_count: int | None
     partial: bool
     additional: tuple[RegistrationOccurrence, ...] = ()
+    spots: int | None = None
 
 
 def _text(root: Tag, selector: str, *, required: bool = True) -> str:
@@ -63,6 +65,8 @@ def _date(label: str, captured: date) -> date:
         result = datetime.strptime(f"{month} {day} {year or captured.year}", "%b %d %Y").date()
     except ValueError:
         raise SourceUnavailable("Invalid registration date") from None
+    if not year and captured.month == 12 and result.month == 1:
+        result = result.replace(year=result.year + 1)
     if result.strftime("%a") != weekday:
         raise SourceUnavailable("Registration weekday disagrees with date")
     return result
@@ -166,7 +170,7 @@ def courtreserve_observation(
     additional = []
     lists = root.select('[data-testid="events-details-dates-list"]')
     if len(lists) == 1:
-        for row in lists[0].find_all(recursive=False)[:7]:
+        for row in lists[0].find_all(recursive=False)[:21]:
             if not isinstance(row, Tag):
                 continue
             match = re.fullmatch(
@@ -218,6 +222,7 @@ def courtreserve_observation(
         selected.waitlist_count,
         partial,
         tuple(additional),
+        selected.spots,
     )
 
 
@@ -270,4 +275,7 @@ def _occurrence(
             },
             request,
         )
-    return RegistrationOccurrence(course, availability, count)
+    open_count = re.fullmatch(r"(\d{1,3}) (?:spots?|slots?) (?:left|available)", status, re.I)
+    return RegistrationOccurrence(
+        course, availability, count, int(open_count[1]) if open_count else None
+    )

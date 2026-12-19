@@ -1,6 +1,11 @@
 .env
 .inference.env
 .browser.env
+.regional.env
+config/regional/
+edge-calendar/setup.json
+edge-calendar/ready.json
+edge-calendar/verify.json
 .DS_Store
 .venv/
 __pycache__/

@@ -6,12 +6,70 @@ from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from .discovery import matches_level
 from .clinic_grid import local_interval
-from .public_web import Page
-from .public_schedules import WEEKDAYS
+from .discovery import matches_level
 from .player_event import event_path
+from .public_schedules import WEEKDAYS
+from .public_web import Page
 from .venue_schedules import matches_row
+
+
+def program_slots(page: Page, start: date) -> list[dict[str, str]]:
+    """Adult program tables: weekday, time, optional allocation (not live inventory)."""
+    if not re.search(r"\badult players\b|\badult tennis\b", page.text, re.I):
+        return []
+    lines = [" ".join(s.split()) for s in page.text.splitlines() if s.strip()]
+    parts = re.split(r"\s+[-–|]\s+", page.title)
+    venue = parts[-1] if len(parts) > 1 else urlsplit(page.url).hostname or ""
+    heading_level = re.search(r"\b([1-7]\.[05]) Programs\b", page.title, re.I)
+    day_pattern = re.compile(
+        r"(" + "|".join(WEEKDAYS) + r")s?(?: \(([1-7]\.[05](?:[-–][1-7]\.[05]|\+)?)\))?", re.I
+    )
+    out = []
+    for i, header in enumerate(lines):
+        if not header.endswith(" Schedule") or not re.search(
+            r"clinic|workout|live ball|drill|intensive|cardio tennis|tactics", header, re.I
+        ):
+            continue
+        if re.search(r"junior|kids|youth|private|pickleball|senior", header, re.I):
+            continue
+        title = header.removesuffix(" Schedule")
+        pos = i + 1
+        allocation = lines[pos : pos + 1] == ["Drop-In Spots"]
+        pos += int(allocation)
+        section = []
+        while pos + 1 < len(lines) and (match := day_pattern.fullmatch(lines[pos])):
+            times = local_interval(lines[pos + 1])
+            if not times:
+                break
+            weekday = WEEKDAYS.index(match[1].title())
+            slot_day = start + timedelta(days=(weekday - start.weekday()) % 7)
+            section.append(
+                dict(
+                    title=title,
+                    venue=venue,
+                    url=page.url,
+                    date=slot_day.isoformat(),
+                    start=times[0],
+                    end=times[1],
+                    level=match[2] or (heading_level[1] if heading_level else ""),
+                    basis="weekly",
+                    price="",
+                )
+            )
+            pos += 2
+            if allocation and pos < len(lines) and lines[pos].isdigit():
+                pos += 1
+        if section and pos < len(lines) and lines[pos].startswith("Price for "):
+            fees = re.findall(
+                r"Price for ([\d-]+(?:week session| drop-in class)):\s*(\$[\d.]+(?: \+ tax)?)",
+                lines[pos],
+                re.I,
+            )
+            for row in section:
+                row["price"] = " · ".join(f"{price} / {label}" for label, price in fees)
+        out.extend(section)
+    return out
 
 
 def rated_clinic_slots(page: Page, venue: str, start: date) -> list[dict[str, str]]:
@@ -83,7 +141,13 @@ def rated_clinic_slots(page: Page, venue: str, start: date) -> list[dict[str, st
 def operator_slots(page: Page, city: str, start: date) -> list[dict[str, str]]:
     """Adjacent adult program heading and weekly clock on a locally identified page."""
     town = city.split(",")[0].strip()
-    if not town or not re.search(rf"\b{re.escape(town)}\b", page.title, re.I):
+    if not town:
+        return []
+    if re.search(rf"\b{re.escape(town)}\b", page.text[:600], re.I) and (
+        programs := program_slots(page, start)
+    ):
+        return programs
+    if not re.search(rf"\b{re.escape(town)}\b", page.title, re.I):
         return []
     lines = [s.strip() for s in page.text.splitlines() if s.strip()]
     rows = []
@@ -146,8 +210,10 @@ def weekly_guide(
     listings: list[dict[str, str]],
     courses: list[dict[str, Any]],
     pages: tuple[Page, ...] = (),
+    *,
+    horizon: int = 7,
 ) -> dict[str, Any]:
-    end = start + timedelta(days=6)
+    end = start + timedelta(days=horizon - 1)
     zone = ZoneInfo(timezone)
     entries: dict[tuple[str, ...], dict[str, str]] = {}
 
@@ -158,12 +224,15 @@ def weekly_guide(
             if rating.startswith("Beginner through ")
             else row
         )
+        if rating.startswith("UTR") and "UTR" not in level.upper():
+            match_fields = {"level": "", "title": ""}
         if not start.isoformat() <= row["date"] <= end.isoformat() or not matches_level(
             match_fields, level
         ):
             return
         key = (
             row["url"],
+            row["venue"].casefold(),
             row["date"],
             row["start"],
             row["title"].casefold(),
@@ -181,6 +250,10 @@ def weekly_guide(
                 dict(
                     title=c["title"],
                     url=c["source_url"],
+                    signup_url=c.get("signup_url") or c["source_url"],
+                    availability=c.get("availability", "unknown"),
+                    spots=c.get("spots", ""),
+                    waitlist_count=c.get("waitlist_count", ""),
                     date=a.date().isoformat(),
                     start=a.strftime("%H:%M"),
                     end=b.strftime("%H:%M"),
@@ -198,7 +271,14 @@ def weekly_guide(
     details = {event_path(p.url): p for p in pages if p.player_event and event_path(p.url)}
     for listing in listings:
         row = listing.copy()
-        key = (row["url"], row["date"], row["start"], row["title"].casefold(), "")
+        key = (
+            row["url"],
+            row["venue"].casefold(),
+            row["date"],
+            row["start"],
+            row["title"].casefold(),
+            "",
+        )
         if row["basis"] == "listed":
             p = details.get(event_path(row["url"]))
             event = p.player_event if p else None
@@ -225,12 +305,17 @@ def weekly_guide(
             elif key in entries:
                 continue
         add(row)
+
+    def identity(row: dict[str, str]) -> tuple[str, ...]:
+        return (row["venue"].casefold(), row["date"], row["start"], row["title"].casefold())
+
+    confirmed = {identity(r) for r in entries.values() if r["basis"] == "dated"}
     return {
         "start": start.isoformat(),
         "end": end.isoformat(),
         "timezone": timezone,
         "options": sorted(
-            entries.values(),
+            (r for r in entries.values() if r["basis"] == "dated" or identity(r) not in confirmed),
             key=lambda row: (row["date"], row["start"], row["venue"], row["title"]),
         ),
     }
