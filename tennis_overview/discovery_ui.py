@@ -42,7 +42,7 @@ dialog{width:min(560px,calc(100% - 28px));border:1px solid #cbd5ce;border-radius
 #guide table{width:100%;border-collapse:collapse;background:white}#guide th,#guide td{text-align:left;padding:10px 12px;border-bottom:1px solid #d3ddd5;overflow-wrap:anywhere}#guide th{font-size:13px;color:#59675f}#guide td small{display:block;color:#59675f;margin-top:4px}
 @media(max-width:760px){#guide thead{position:absolute;clip-path:inset(50%)}#guide tbody,#guide table{display:block}#guide tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);padding:8px;border-bottom:1px solid #d3ddd5}#guide td{border:0;padding:5px}#guide td:nth-child(3){grid-column:2}#guide td:nth-child(4){grid-row:2;grid-column:1}}
 </style></head><body><main>
-<header><h1>Find Courses</h1><nav><a href="__HOME__walls">Practice walls</a> · <a href="__HOME__">My schedule</a></nav></header>
+<header><h1>Find Courses</h1><nav><a href="__HOME__discover">Overview</a> · <a href="__HOME__walls">Practice walls</a> · <a href="__HOME__">My schedule</a></nav></header>
 <div class="toolbar"><select id="locations" aria-label="Saved location"></select><button id="add" class="primary">Add location</button><span class="spacer"></span><button id="refresh">Refresh</button><button id="remove">Remove</button></div>
 <p id="status" class="muted small" role="status" aria-live="polite"></p>
 <p id="error" class="error" role="alert"></p>

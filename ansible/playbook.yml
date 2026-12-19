@@ -74,6 +74,9 @@
           - --exclude=.env
           - --exclude=.inference.env
           - --exclude=.browser.env
+          - --exclude=.regional.env
+          - --exclude=edge-calendar/
+          - "--filter=P /config/regional/***"
           - --exclude=.vault-pass
           - --exclude=config/clubs.toml
           - --exclude=ansible/inventory.yml

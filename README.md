@@ -1,5 +1,9 @@
 # Tennis Calendar Bridge
 
+The optional [three-week class calendar](docs/REGIONAL_CALENDAR.md) combines
+published programs and read-only CourtReserve class lists. It runs without
+a model, separates dated classes from weekly schedules, and does not register you.
+
 Optional [private course discovery](docs/COURSE_DISCOVERY.md) finds public adult
 tennis courses by location using a local model over Tailscale. Its calendar of
 suggestions is separate from confirmed reservations and calendar subscriptions.

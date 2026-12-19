@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Tennis Calendar · Club Sync</title>
+<style>
+body{font:16px/1.5 system-ui;color:#152e25;max-width:560px;margin:60px auto;padding:0 25px}
+output{white-space:pre-line}label,input,output{display:block}label,output{margin:20px 0}
+input,button{font:inherit;padding:10px;border:1px solid #baccc3;border-radius:5px}
+input{width:100%;box-sizing:border-box}button{cursor:pointer;background:#f5f8f5}
+button[type=submit]{color:white;background:#0b6351}
+</style></head>
+<body><h1>Club sync</h1>
+<form><label>CourtReserve adult tennis list URL<input id="source" type="url" autocomplete="off" required></label>
+<label>Shared CourtReserve list URL (optional)<input type="url" id="shared" autocomplete="off"></label>
+<label>Shared list branches (comma-separated)<input id="branches" autocomplete="off"></label>
+<label>AccuSportView site name (optional)<input id="grid" autocomplete="off" placeholder="example" pattern="[a-z0-9][a-z0-9\-]{0,62}"></label>
+<label>Private tennis app URL<input id="app" type="url" placeholder="http://127.0.0.1:8097/tennis/" required></label>
+<label>Course import key<input id="key" type="password" minlength="32" autocomplete="off" required></label>
+<button type="submit">Save and sync every 30 minutes</button>
+<button id="sync" type="button">Sync now</button>
+<button id="stop" type="button">Disconnect</button></form>
+<output role="status"></output>
+<details><summary>AccuSportView sync log</summary><pre id="log"></pre></details>
+<script src="settings.js"></script></body></html>

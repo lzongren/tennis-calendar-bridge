@@ -322,6 +322,26 @@ def discover(
     *,
     stop: threading.Event | None = None,
 ) -> dict[str, Any]:
+    if app.regional_calendar_enabled:
+        import asyncio
+        from .region_board import collect
+
+        async def run() -> dict[str, Any]:
+            task = asyncio.create_task(collect(location, datetime.now(timezone.utc), app))
+            try:
+                async with asyncio.timeout(240):
+                    while not task.done():
+                        if stop and stop.is_set():
+                            raise DiscoveryError(
+                                "Discovery interrupted; previous results retained."
+                            )
+                        await asyncio.wait({task}, timeout=0.25)
+                    return task.result()
+            finally:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+        return asyncio.run(run())
     if app.discovery_agent_enabled:
         # Keep optional agent dependencies out of the legacy worker's import path.
         from .agent_discovery import discover_with_agent
@@ -435,6 +455,10 @@ class DiscoveryService:
                 level TEXT NOT NULL, sources TEXT NOT NULL, result TEXT,
                 status TEXT NOT NULL DEFAULT 'queued', error TEXT,
                 attempted_at TEXT, UNIQUE(query, timezone, level))""")
+            if app.regional_calendar_enabled:
+                conn.execute("""CREATE TABLE IF NOT EXISTS member_calendars (
+                    location_id INTEGER NOT NULL, org TEXT NOT NULL, checked_at TEXT NOT NULL,
+                    slots TEXT NOT NULL, PRIMARY KEY(location_id,org))""")
             conn.execute(
                 "UPDATE locations SET status='error', error='Refresh interrupted; retry.' WHERE status='running'"
             )
@@ -452,14 +476,74 @@ class DiscoveryService:
     def list(self) -> list[dict[str, Any]]:
         with self.connect() as conn:
             rows = conn.execute("SELECT * FROM locations ORDER BY id").fetchall()
-        return [
-            {
-                **dict(row),
-                "sources": json.loads(row["sources"]),
-                "result": json.loads(row["result"]) if row["result"] else None,
-            }
-            for row in rows
-        ]
+            locations = []
+            for row in rows:
+                item = dict(row)
+                item["sources"] = json.loads(row["sources"])
+                item["result"] = json.loads(row["result"]) if row["result"] else None
+                if self.app.regional_calendar_enabled:
+                    from .region_board import overlay_member_calendars
+
+                    snapshots = conn.execute(
+                        "SELECT * FROM member_calendars WHERE location_id=?", (row["id"],)
+                    ).fetchall()
+                    if snapshots:
+                        overlay_member_calendars(item, snapshots, datetime.now(timezone.utc))
+                locations.append(item)
+            return locations
+
+    def import_calendar(self, body: bytes) -> int:
+        """Store normalized course rows only. Never replace an earlier read with a login page."""
+        from .club_schedules import catalog
+        from .member_calendar import MemberCalendar, catalog_org, member_slots
+
+        if not self.app.regional_calendar_enabled or not self.app.discovery_enabled:
+            raise ValueError("Regional calendar is disabled")
+        incoming = MemberCalendar.model_validate_json(body)
+        org = catalog_org(incoming.url)
+        stamp = incoming.captured_at.astimezone(timezone.utc).isoformat()
+        accepted = 0
+        with self.connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for region in conn.execute("SELECT id,query,timezone FROM locations").fetchall():
+                clubs = [
+                    c
+                    for c in catalog(region["query"], self.app.course_catalog_path)
+                    if c.courtreserve_org == org
+                    or (c.accusportview_site and org == f"accusportview:{c.accusportview_site}")
+                ]
+                if not clubs:
+                    continue
+                branches = {c.courtreserve_branch.casefold() for c in clubs}
+                if len(branches) != len(clubs) or (len(clubs) > 1 and "" in branches):
+                    raise ValueError("Ambiguous club branches")
+                # A shared list must update every configured branch in one transaction.
+                total = 0
+                for club in clubs:
+                    branch = club.courtreserve_branch
+                    rows = member_slots(
+                        incoming,
+                        club.club,
+                        datetime.now(timezone.utc),
+                        region["timezone"],
+                        branch=branch,
+                    )
+                    if not rows:
+                        raise ValueError("No readable class times")
+                    key = f"{org}:{branch.casefold()}" if branch else org
+                    write = conn.execute(
+                        """INSERT INTO member_calendars(location_id,org,checked_at,slots)
+                        VALUES(?,?,?,?) ON CONFLICT(location_id,org) DO UPDATE SET
+                        checked_at=excluded.checked_at, slots=excluded.slots
+                        WHERE excluded.checked_at>member_calendars.checked_at""",
+                        (region["id"], key, stamp, json.dumps(rows)),
+                    )
+                    if write.rowcount:
+                        total += len(rows)
+                accepted = max(accepted, total)
+        if not accepted:
+            raise ValueError("Unconfigured club or older snapshot")
+        return accepted
 
     def add(self, payload: dict[str, Any]) -> int:
         query = str(payload.get("query", "")).strip()
@@ -512,15 +596,45 @@ class DiscoveryService:
 
     def delete(self, location_id: int) -> None:
         with self.connect() as conn:
+            # A later restart can disable the regional UI. SQLite may then reuse a
+            # deleted location ID, so remove any previous club data regardless.
+            if conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='member_calendars'"
+            ).fetchone():
+                conn.execute("DELETE FROM member_calendars WHERE location_id=?", (location_id,))
             conn.execute("DELETE FROM locations WHERE id=?", (location_id,))
 
     def run_one(self) -> bool:
         now = datetime.now(timezone.utc)
         with self.connect() as conn:
-            conn.execute(
-                "UPDATE locations SET status='queued' WHERE status IN ('ready','error') AND attempted_at < ?",
-                ((now - timedelta(hours=24)).isoformat(),),
-            )
+            if self.app.regional_calendar_enabled:
+                for saved in conn.execute(
+                    "SELECT id,timezone,status,attempted_at,result FROM locations WHERE status IN ('ready','error')"
+                ).fetchall():
+                    stamp = (
+                        datetime.fromisoformat(saved["attempted_at"])
+                        if saved["attempted_at"]
+                        else None
+                    )
+                    zone = ZoneInfo(saved["timezone"])
+                    interval = timedelta(minutes=15 if saved["status"] == "error" else 240)
+                    legacy = saved["status"] == "ready" and "operators" not in json.loads(
+                        saved["result"] or "{}"
+                    )
+                    if (
+                        legacy
+                        or not stamp
+                        or now - stamp >= interval
+                        or stamp.astimezone(zone).date() != now.astimezone(zone).date()
+                    ):
+                        conn.execute(
+                            "UPDATE locations SET status='queued' WHERE id=?", (saved["id"],)
+                        )
+            else:
+                conn.execute(
+                    "UPDATE locations SET status='queued' WHERE status IN ('ready','error') AND attempted_at < ?",
+                    ((now - timedelta(hours=24)).isoformat(),),
+                )
             row = conn.execute(
                 "SELECT * FROM locations WHERE status='queued' ORDER BY id LIMIT 1"
             ).fetchone()
@@ -535,13 +649,14 @@ class DiscoveryService:
         try:
             result = (
                 discover(self.app, location, stop=self.stop_event)
-                if self.app.discovery_agent_enabled
+                if self.app.discovery_agent_enabled or self.app.regional_calendar_enabled
                 else discover(self.app, location)
             )
             with self.connect() as conn:
                 conn.execute(
-                    "UPDATE locations SET result=?, status='ready', error=NULL WHERE id=?",
-                    (json.dumps(result), row["id"]),
+                    "UPDATE locations SET result=?, status='ready', error=NULL "
+                    "WHERE id=? AND status='running' AND attempted_at=?",
+                    (json.dumps(result), row["id"], now.isoformat()),
                 )
         except Exception as exc:
             message = (
@@ -551,7 +666,9 @@ class DiscoveryService:
             )
             with self.connect() as conn:
                 conn.execute(
-                    "UPDATE locations SET status='error', error=? WHERE id=?", (message, row["id"])
+                    "UPDATE locations SET status='error', error=? "
+                    "WHERE id=? AND status='running' AND attempted_at=?",
+                    (message, row["id"], now.isoformat()),
                 )
         return True
 
@@ -574,7 +691,7 @@ class DiscoveryService:
         self.stop_event.set()
         self.wake.set()
         if (
-            self.app.discovery_agent_enabled
+            (self.app.discovery_agent_enabled or self.app.regional_calendar_enabled)
             and self.worker
             and self.worker is not threading.current_thread()
         ):
