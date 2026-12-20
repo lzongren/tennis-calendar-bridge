@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import pytest
+from playwright.async_api import BrowserType
 from playwright.async_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
@@ -588,7 +589,8 @@ def test_three_week_window_independent_of_directory_outage(monkeypatch):
     assert result["warnings"]
 
 
-def test_browser_launch_failure_does_not_drop_other_clubs(monkeypatch):
+@pytest.mark.parametrize("mode", ["local_only", "fallback", "worker_down", "denied"])
+def test_program_rendering_isolated_from_other_clubs(monkeypatch, mode):
     rendered = Club(club=CLUB, pages=[PAGE], render=True)
     other = Club(club="Other Club", pages=["https://example.net/classes"])
     page = Page(
@@ -603,17 +605,51 @@ def test_browser_launch_failure_does_not_drop_other_clubs(monkeypatch):
     )
     monkeypatch.setattr(region_board, "search_public_courses", AsyncMock(return_value=[]))
     monkeypatch.setattr(region_board, "read_public_document", AsyncMock(return_value=page))
-    monkeypatch.setattr(
-        region_board, "read_browser", AsyncMock(side_effect=PlaywrightError("No usable sandbox"))
-    )
-    result = asyncio.run(
-        region_board.collect(
-            dict(query="Example City", timezone=ZONE, level="3.0", sources=[]), NOW, AppConfig()
+    app = AppConfig()
+    if mode != "local_only":
+        app = replace(
+            app, discovery_browser_url="http://127.0.0.1:8134", discovery_browser_key="x" * 32
+        )
+    if mode == "denied":
+        monkeypatch.setattr(
+            region_board,
+            "read_browser",
+            AsyncMock(side_effect=region_board.BrowserReadError("browser_attention_required")),
+        )
+    else:
+        monkeypatch.setattr(
+            BrowserType, "launch", AsyncMock(side_effect=PlaywrightError("No usable sandbox"))
+        )
+    remote = AsyncMock(
+        return_value=Page(
+            PAGE,
+            "Adult tennis",
+            "Adult tennis class schedule\nFall · Dec 14–Dec 20, 2026\n"
+            "Thursday\n8:00–9:30 PM\nPatterns\nNTRP 3.0\nPatterns",
+            (),
+            link_details=(PageLink(URL, "Patterns"),),
         )
     )
-    assert result["warnings"] == ["Unavailable: example.org"]
-    assert [c["checked"] for c in result["clubs"]] == [False, True]
-    assert len(result["weekly_guide"]["options"]) == 3
+    if mode == "worker_down":
+        remote.side_effect = region_board.SourceUnavailable("offline")
+    monkeypatch.setattr(region_board.BrowserClient, "render_venue", remote)
+    result = asyncio.run(
+        region_board.collect(
+            dict(query="Example City", timezone=ZONE, level="3.0", sources=[]), NOW, app
+        )
+    )
+    if mode in {"fallback", "worker_down"}:
+        remote.assert_awaited_once_with(PAGE)
+    else:
+        remote.assert_not_awaited()
+    success = mode == "fallback"
+    assert result["warnings"] == ([] if success else ["Unavailable: example.org"])
+    assert [c["checked"] for c in result["clubs"]] == [success, True]
+    rows = result["weekly_guide"]["options"]
+    assert len([r for r in rows if r["venue"] != CLUB]) == 3
+    assert [(r["title"], r["date"]) for r in rows if r["venue"] == CLUB] == (
+        [("Patterns", "2026-12-17")] if success else []
+    )
 
 
 class Clock(datetime):
