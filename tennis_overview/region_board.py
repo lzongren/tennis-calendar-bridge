@@ -18,7 +18,7 @@ from pydantic import SecretStr
 from .browser_client import BrowserClient
 from .browser_documents import BrowserDocument
 from .browser_protocol import AUTH_HOST, BrowserRequest, read_url
-from .browser_runtime import BrowserReadError, read_browser
+from .browser_runtime import BrowserLaunchError, BrowserReadError, read_browser
 from .clinic_grid import clinic_grid_courses
 from .club_schedules import catalog, monthly_slots, term_slots
 from .courtreserve_discovery import RegistrationOccurrence, courtreserve_observation
@@ -274,14 +274,28 @@ async def collect(location: dict[str, Any], now: datetime, app: AppConfig) -> di
                 portals.append(safe)
             continue
         urls.setdefault(event_path(safe) or safe, safe)
+    client = None
+    if app.discovery_browser_url and app.discovery_browser_key:
+        try:
+            client = BrowserClient(app.discovery_browser_url, SecretStr(app.discovery_browser_key))
+        except ValueError:
+            pass
     limit = asyncio.Semaphore(3)
+    remote_render = asyncio.Lock()
 
     async def read(url: str) -> Page | None:
         async with limit:
-            # Browser launch can fail before the page reader wraps Playwright errors.
             try:
                 if url in programs and programs[url].render:
-                    return await rendered_program(url)
+                    try:
+                        return await rendered_program(url)
+                    except BrowserLaunchError:
+                        # Only retry before navigation. The private worker serves one
+                        # anonymous venue read at a time and rejects portal URLs.
+                        if client is None:
+                            raise
+                        async with remote_render:
+                            return await client.render_venue(url)
                 return await read_public_document(url, timeout=14)
             except (BrowserReadError, PlaywrightError, SourceUnavailable, ValueError):
                 return None
@@ -294,14 +308,6 @@ async def collect(location: dict[str, Any], now: datetime, app: AppConfig) -> di
     courses: list[dict[str, Any]] = []
 
     if portals:
-        try:
-            client = (
-                BrowserClient(app.discovery_browser_url, SecretStr(app.discovery_browser_key))
-                if app.discovery_browser_url and app.discovery_browser_key
-                else None
-            )
-        except ValueError:
-            client = None
         request = DiscoveryRequest(city=city, level=level, timezone=zone, start=start)
         for portal in portals:
             name = "CourtReserve"
