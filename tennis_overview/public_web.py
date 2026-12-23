@@ -316,6 +316,9 @@ def page_from_html(url: str, body: bytes) -> Page:
     # Apply the link budget after removing chrome, just as we do for source text.
     for node in soup.select("script, style, nav, footer, header, noscript, svg, [role=navigation]"):
         node.decompose()
+    # ClubSpark puts a second h1 for the facility in the site header.
+    if urlsplit(url).hostname == "playtennis.usta.com" and soup.h1:
+        heading = soup.h1.get_text(" ", strip=True)
     links: dict[str, PageLink] = {link.url: link for link in references}
     for anchor in soup.find_all("a", href=True):
         try:

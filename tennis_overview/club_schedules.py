@@ -50,6 +50,49 @@ def _days(first: date, last: date, weekday: str) -> list[date]:
     return [day + timedelta(days=i) for i in range(0, (last - day).days + 1, 7)]
 
 
+def holiday_hours(page: Page, start: date, days: int) -> dict[str, str]:
+    """Only dates named in the venue's annual closure list, in local calendar days."""
+    lines = [
+        " ".join(s.lower().replace("’", "'").split()) for s in page.text.splitlines() if s.strip()
+    ]
+    heading = next(
+        (
+            i
+            for i, s in enumerate(lines)
+            if re.fullmatch(r"what days of the year will .{1,100} be closed\?", s)
+        ),
+        None,
+    )
+    if heading is None:
+        return {}
+    kind = "closed"
+    policies: dict[str, str] = {}
+    for line in lines[heading + 1 : heading + 17]:
+        if line == "half days or limited hours:":
+            kind = "limited"
+        elif line.endswith("?") or line.endswith(":"):
+            break
+        else:
+            policies[line] = kind
+    result = {}
+    last = start + timedelta(days=days)
+    for year in range(start.year, last.year + 1):
+        holidays = {
+            "new year's day": date(year, 1, 1),
+            "memorial day": _days(date(year, 5, 25), date(year, 5, 31), "Monday")[0],
+            "independence day": date(year, 7, 4),
+            "labor day": _days(date(year, 9, 1), date(year, 9, 7), "Monday")[0],
+            "thanksgiving day": _days(date(year, 11, 22), date(year, 11, 28), "Thursday")[0],
+            "christmas eve": date(year, 12, 24),
+            "christmas day": date(year, 12, 25),
+            "new year's eve": date(year, 12, 31),
+        }
+        for name, day in holidays.items():
+            if name in policies and start <= day < last:
+                result[day.isoformat()] = policies[name]
+    return result
+
+
 def term_slots(page: Page, venue: str) -> list[dict[str, str]]:
     """Recurring classes within an explicit season, not inferred beyond its end."""
     match = re.search(

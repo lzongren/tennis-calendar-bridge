@@ -565,6 +565,25 @@ def test_weekly_entries_across_rating_pages_merge_without_multiplying_inventory(
     assert len(rows) == 1 and rows[0]["level"] == "3.0 / 3.5" and "spots" not in rows[0]
 
 
+@pytest.mark.parametrize(
+    "other, expected",
+    [
+        ("$275 / 8-week session", "$275 / 8-week session"),
+        ("$305 / 8-week session", ""),
+        ("", ""),
+    ],
+)
+def test_shared_weekly_prices_require_evidence_on_each_rating_page(other, expected):
+    base = dict(
+        title="Drill", venue=CLUB, date="2026-12-20", start="10:30", end="12:00", basis="weekly"
+    )
+    first = base | dict(level="3.0", price="$275 / 8-week session · $40 / 1 drop-in class")
+    second = base | dict(level="3.5", price=other)
+    for pair in ([first, second], [second, first]):
+        [row] = region_board.merge_sessions(pair)
+        assert row["price"] == expected and "spots" not in row
+
+
 def test_three_week_window_independent_of_directory_outage(monkeypatch):
     page = Page(
         PAGE,
@@ -1021,6 +1040,174 @@ def weekly_page(rows, width):
             browser.close()
 
 
+@pytest.mark.parametrize("width", [390, 1440])
+def test_camp_shows_schedule_and_portal_without_claiming_vacancies(width):
+    pdf = "https://example.org/schedule.pdf"
+    portal = "https://app.courtreserve.com/Online/Portal/Index/123"
+    row = dict(
+        venue="Example Club",
+        title="Adult tennis camp: Intermediate",
+        date="2026-12-21",
+        start="09:00",
+        end="12:00",
+        price="$150 resident / $180 non-resident for 3-day camp",
+        basis="dated",
+        url=pdf,
+        signup_url=portal,
+    )
+    with weekly_page([row], width) as page:
+        page.locator("#week .session").click()
+        detail = page.locator("#detail")
+        assert row["price"] in detail.inner_text()
+        assert "Confirm availability" in detail.inner_text()
+        assert detail.get_by_role("link", name="Club portal").get_attribute("href") == portal
+        assert detail.get_by_role("link", name="Schedule PDF").get_attribute("href") == pdf
+        page.keyboard.press("Escape")
+        page.locator("#filter").select_option("open")
+        assert page.locator("#week .session").count() == 0
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_rated_and_single_class_filters_do_not_imply_open_seats(width):
+    base = dict(
+        venue="Example",
+        date="2026-12-21",
+        start="18:30",
+        end="19:50",
+        basis="term",
+        url=PAGE,
+    )
+    rows = [
+        dict(
+            base, title="Weekly Clinic", level="2.5 - 3.0", fee_basis="class", price="$48 per class"
+        ),
+        dict(base, title="Academy", level="3.0", fee_basis="term", price="$240 for 8 weeks"),
+        dict(base, title="Adult Beginning", fee_basis="term", price="$185 for 8 weeks"),
+        dict(base, title="Drills", level="UTR 3.0", fee_basis="class", price="$36 per class"),
+    ]
+    with weekly_page(rows, width) as page:
+        names = page.locator("#week .session .name")
+        page.locator("#filter").select_option("rated")
+        assert set(names.all_text_contents()) == {"Weekly Clinic", "Academy"}
+        assert "2 term times · 0 verified dates" in page.locator("#total").inner_text()
+        page.locator("#filter").select_option("single")
+        assert set(names.all_text_contents()) == {"Weekly Clinic", "Drills"}
+        assert "0 with spots" in page.locator("#total").inner_text()
+        page.locator("#mode [data-mode=list]").click()
+        assert page.locator("article").count() == 2
+        page.locator("#filter").select_option("open")
+        assert page.locator("article").count() == 0
+
+
+def test_unreachable_calendar_hides_open_dialog_inventory_until_reconnected():
+    row = dict(
+        venue="Example",
+        title="Adult Intermediate Drop In",
+        basis="dated",
+        url=PAGE,
+        date="2026-12-21",
+        start="09:00",
+        end="10:00",
+        spots="3",
+        access="Guest checkout",
+    )
+    with weekly_page([row], 390) as page:
+        page.locator("#week .session").click()
+        detail = page.locator("#detail")
+        assert "3 spots" in detail.inner_text()
+        assert "Intermediate · NTRP unverified" in detail.inner_text()
+        page.route("**/tennis/api/discovery", lambda r: r.fulfill(status=503), times=1)
+        page.evaluate("load()")
+        assert "Seat counts hidden" in page.locator("#alert").inner_text()
+        assert "0 verified dates · 0 with spots" in page.locator("#total").inner_text()
+        assert "Out of date" in detail.inner_text()
+        assert "Guest checkout" not in detail.inner_text() and "3 spots" not in detail.inner_text()
+        assert page.locator("#week .recheck").count() == 1
+        row["spots"] = "1"
+        page.evaluate("load()")
+        assert "1 spot at last check" in detail.inner_text()
+        assert "1 with spots" in page.locator("#total").inner_text()
+        row["title"] = "Adult Serve & Return Drop In 3.0-4.0"
+        page.evaluate("load()")
+        assert not page.locator("#session").is_visible()
+        page.locator("#week .session").click()
+        assert detail.locator(".muted").inner_text() == "3.0-4.0"
+
+
+def test_stale_rows_are_not_verified_and_filters_reset_between_regions():
+    old = dict(
+        venue="First Club",
+        title="Morning session",
+        date="2026-12-21",
+        start="09:00",
+        end="10:00",
+        basis="dated",
+        spots="3",
+        origin="member",
+        checked_at=(NOW - timedelta(days=3)).isoformat(),
+        url=URL,
+    )
+    limited = dict(
+        venue="First Club",
+        title="Weekly class",
+        date="2026-12-22",
+        start="09:00",
+        end="10:00",
+        basis="weekly",
+        url=PAGE,
+        limited_hours_url=PAGE + "/faq",
+    )
+    with weekly_page([old, limited], 390) as page:
+        assert (
+            "0 verified dates · 0 with spots · 1 out of date" in page.locator("#total").inner_text()
+        )
+        page.locator("#week .limited").click()
+        assert "Limited hours" in page.locator("#detail").inner_text()
+        assert (
+            page.locator("#detail").get_by_role("link", name="Holiday hours").get_attribute("href")
+            == PAGE + "/faq"
+        )
+        page.keyboard.press("Escape")
+        page.locator("#filter").select_option("dated")
+        assert page.locator("#week .session").count() == 0
+        page.locator("#times .morning").click()
+        page.locator("#regions button").first.click()
+        assert page.locator("#times [aria-pressed=true]").inner_text() == "All day"
+        assert page.locator("#week .session").count() == 2
+
+
+@pytest.mark.parametrize("width", [390, 1440])
+def test_week_opens_on_first_upcoming_class_and_keeps_manual_position(width):
+    row = dict(venue="Example", basis="dated", url=PAGE)
+    rows = [
+        dict(row, title="Evening", date="2026-12-21", start="19:30", end="21:00"),
+        dict(row, title="Morning", date="2026-12-22", start="06:00", end="07:30"),
+    ]
+    with weekly_page(rows, width) as page:
+        week = page.locator("#week")
+        evening = week.locator(".session").first.bounding_box()
+        corner = week.locator(".corner").bounding_box()
+        if width == 390:
+            assert evening["x"] == pytest.approx(corner["x"] + corner["width"], abs=2)
+        else:
+            assert week.evaluate("w=>w.scrollLeft") == 0
+        for selector in (".name", "time"):
+            box = week.locator(".session").first.locator(selector).bounding_box()
+            assert box["y"] + box["height"] <= page.viewport_size["height"]
+            assert box["x"] + box["width"] <= width
+        assert (
+            corner["y"] + corner["height"]
+            <= evening["y"]
+            < week.bounding_box()["y"] + week.bounding_box()["height"]
+        )
+        assert week.evaluate("w=>w.scrollTop") > 0
+        page.get_by_role("button", name="Jump to Tuesday, December 22").click()
+        assert week.evaluate("w=>w.scrollTop") == 0
+        x = week.evaluate("w=>w.scrollLeft")
+        page.evaluate("render()")
+        assert week.evaluate("w=>[w.scrollLeft,w.scrollTop]") == [x, 0]
+
+
 def test_simultaneous_sessions_keep_each_clubs_destination_in_week_and_list():
     detail = "https://app.courtreserve.com/Online/Events/Details/123/ONLYTHISDATE"
     destinations = [
@@ -1164,6 +1351,11 @@ def test_companion_reads_visible_fields_without_clicking_registration():
         <div data-testid="events-list-card-name-7">Future series</div>
         <div data-testid="events-list-card-date-7">Thu, Jan 7th 2027 - Thu, Feb 4th 2027, 10a - 11:30a (5 dates)</div>
         <button data-testid="events-list-view-upcoming-dates-btn-7" onclick="window.unwanted=true">VIEW UPCOMING DATES</button>
+        </div><div data-testid="events-list-card-8">
+        <span data-testid="events-list-card-category-tag-8">Adult Tennis Programming</span>
+        <div data-testid="events-list-card-name-8">Evening Flights</div>
+        <div data-testid="events-list-card-date-8">Mon, Dec 21st - Mon, Jan 18th 2027, 6p - 7:30p (5 dates)</div>
+        <button data-testid="events-list-register-btn-8" onclick="window.unwanted=true">Register</button>
         </div><div data-testid="events-list-card-9">
         <span data-testid="events-list-card-category-tag-9">Adult Tennis Programming</span>
         <div data-testid="events-list-card-name-9">Live Ball - Holiday Week</div>
@@ -1175,12 +1367,26 @@ def test_companion_reads_visible_fields_without_clicking_registration():
         onpopstate=()=>document.body.innerHTML=original;
         function dates(){history.pushState({},'', '/Online/Events/Details/123/EXAMPLE?tab=dates');
           document.body.innerHTML='<div role="tabpanel" data-testid="events-details-card-9">'+
-          ['MON','TUE','WED'].map((label,i)=>'<div>'+label+'<div>'+(21+i)+'</div>DEC<div data-testid="events-details-date-row-time-'+i+'">6p - 7:30p</div><div>$52.00</div></div>').join('')+'</div>'}
+          ['MON','TUE','WED'].map((label,i)=>'<div>'+label+'<div>'+(21+i)+'</div>DEC<div data-testid="events-details-date-row-time-'+i+'">6p - 7:30p</div>'+
+          (i===0?'<div>Full</div><div data-testid="events-details-date-row-price-0">$52.00</div><div data-testid="events-details-date-row-slots-0">Full</div>':
+           i===1?'<div data-testid="events-details-date-row-price-1">$53.00</div><div data-testid="events-details-date-row-slots-1">2 of 5 spots remaining</div>':
+           '<div>$54.00</div>')+'</div>').join('')+'</div>'}
         </script>"""
         page.route("**/*", lambda route: route.fulfill(content_type="text/html", body=html))
         page.clock.set_fixed_time(NOW)
         page.goto(URL)
         payload = page.evaluate("(" + source + ")", URL)
         assert not page.evaluate("!!window.unwanted")
-        assert len(member_slots(MemberCalendar.model_validate(payload), CLUB, NOW, ZONE)) == 3
+        assert payload.pop("seriesOnly") == 1 and len(payload["cards"]) == 1
+        slots = member_slots(MemberCalendar.model_validate(payload), CLUB, NOW, ZONE)
+        assert [(s["price"], s["availability"], s["spots"]) for s in slots] == [
+            ("$52.00", "full", ""),
+            ("$53.00", "unknown", "2"),
+            ("$54.00", "unknown", ""),
+        ]
+        page.locator('[data-testid="events-list-card-date-8"]').evaluate(
+            "el=>el.textContent='Mon, Dec 21st, 6p - 7:30p (5 dates)'"
+        )
+        assert page.evaluate("(" + source + ")", URL) == {"error": "Missing series link."}
+        assert not page.evaluate("!!window.unwanted")
         browser.close()

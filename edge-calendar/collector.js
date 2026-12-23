@@ -49,7 +49,7 @@ async function collectCalendar(url, branches=[]) {
   }).format(now);
   const today = new Date(local+' 12:00 UTC');
   const last = today.getTime()+(20-(today.getUTCDay()+6)%7)*86400000;
-  const occurrences = new Map(), seenBranches = new Set();
+  const occurrences = new Map(), seenBranches = new Set(), seriesOnly = new Set();
   for (const name of document.querySelectorAll('[data-testid^="events-list-card-name-"]')) {
     const id = name.dataset.testid.split('-').pop();
     if (!/^\d+$/.test(id) || !name.getClientRects().length) continue;
@@ -62,16 +62,25 @@ async function collectCalendar(url, branches=[]) {
     if (branches.length ? !branch : !/\badult tennis\b/i.test(category)) continue;
     if (!title || /\b(junior|youth|private|pickleball|kids|tournament|league|cancell?ed)\b/i.test(title)) continue;
     // A series can include a second date before the time. Read individual dates below.
-    const date = read('card-date').replace(/ [-–] \w{3}, \w{3} \d{1,2}(?:st|nd|rd|th)?(?:,? 20\d\d)?, /,', ');
+    const displayed = read('card-date');
+    const date = displayed.replace(/ [-–] \w{3}, \w{3} \d{1,2}(?:st|nd|rd|th)?(?:,? 20\d\d)?, /,', ');
     const match = /^\w{3}, (\w{3}) (\d{1,2})(?:st|nd|rd|th)?(?:,? (20\d\d))?,/.exec(date);
     if (!match) return {error:'Unrecognized class date.'};
     const year = match[3] || today.getUTCFullYear() + (today.getUTCMonth()===11 && match[1]==='Jan' ? 1 : 0);
     const first = Date.parse(match[1]+' '+match[2]+', '+year+' 12:00 UTC');
     if (!Number.isFinite(first) || first>last || (first<today && !/\(\d+ dates?\)$/i.test(date))) continue;
+    const key=JSON.stringify([id,category,date,title]);
+    // A whole-series registration is not a list of individual, bookable dates.
+    // Never click Register, or substitute the package price for a drop-in fee.
+    if (displayed!==date && /\(\d+ dates?\)$/i.test(date) && read('register-btn')==='Register' &&
+        !field(item,'events-list-view-upcoming-dates-btn-'+id)) {
+      seriesOnly.add(key);
+      continue;
+    }
     if (branch) seenBranches.add(branch);
     const card={title,category,date,price:read('card-cost'),slots:read('slots'),
       registration_shown:read('register-btn')==='Register',dates:[]};
-    occurrences.set(JSON.stringify([id,category,date,title]),{id,card});
+    occurrences.set(key,{id,card});
   }
   if (seenBranches.size!==branches.length) return {error:'Incomplete club list. Check categories and filters.'};
   if (!occurrences.size || occurrences.size>(branches.length?400:100)) return {error:'No usable adult class cards.'};
@@ -93,13 +102,24 @@ async function collectCalendar(url, branches=[]) {
       while (row && row.getAttribute('role')!=='tabpanel' && !/^[A-Z]{3}\n\d{1,2}\n[A-Z]{3}\n/.test(row.innerText)) row=row.parentElement;
       if (!row || row.querySelectorAll('[data-testid^="events-details-date-row-time-"]').length!==1) return {error:'Series date layout changed.'};
       const parts = row.innerText.split('\n');
-      if (parts[3]!==time.innerText || !/^\$\d+(?:\.\d\d)?(?: \+ tax)?$/.test(parts[4])) return {error:'Series price layout changed.'};
-      const status=parts.slice(5).find(v=>/^(Register|Full|Cancelled|Canceled|\d+ spots? left)$/i.test(v));
-      card.dates.push([...parts.slice(0,5),...(status?[status]:[])].join('\n'));
+      // A sold-out date also shows a "Full" badge before its price. Scope
+      // fields to this date; never use the series fee or another row's seats.
+      const index=time.dataset.testid.split('-').pop();
+      const price=field(row,'events-details-date-row-price-'+index)?.innerText.trim() ?? parts[4];
+      if (parts[3]!==time.innerText || !/^\$\d+(?:\.\d\d)?(?: \+ tax)?$/.test(price)) return {error:'Series price layout changed.'};
+      const seats=field(row,'events-details-date-row-slots-'+index)?.innerText.trim();
+      const states=[seats,...parts.slice(4)].filter(Boolean);
+      const status=states.find(v=>/^cancell?ed$/i.test(v)) ||
+        states.find(v=>/^Full(?: - \d+ Registrant\(s\) Waitlisted)?$/i.test(v)) ||
+        states.find(v=>/^(?:\d+ (?:slots?|spots?) (?:left|available)|\d+ of \d+ spots? remaining)$/i.test(v)) ||
+        states.find(v=>v==='Register');
+      card.dates.push([...parts.slice(0,4),price,...(status?[status]:[])].join('\n'));
     }
     if (card.dates.length!==Number(series[1])) return {error:'Incomplete series dates.'};
     history.back();
     await list();
   }
-  return {url,captured_at:now.toISOString(),cards:[...occurrences.values()].map(x=>x.card)};
+  const result={url,captured_at:now.toISOString(),cards:[...occurrences.values()].map(x=>x.card)};
+  if (seriesOnly.size) result.seriesOnly=seriesOnly.size;
+  return result;
 }

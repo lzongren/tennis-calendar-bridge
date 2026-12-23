@@ -82,6 +82,8 @@ article time small{color:inherit;font-weight:500;margin-top:1px}
 article time .part{font-size:12px;font-weight:700;margin:0 0 4px}
 .open{color:#056449;font-weight:650}.warn{color:#915310}
 #meta{margin:4px 0 0}#alert:not(:empty){background:#fff2d9;color:#804b0b;padding:10px;margin-bottom:14px}
+#alert summary{color:inherit;padding:0;font-weight:600}
+#alert p{margin-top:5px}
 #list>p{padding:24px 0}.cost{font-size:14px}.cost a{font-size:13px;display:inline-block;margin-top:6px}
 .clubpicker{display:none}#results{min-width:0}
 .modes{margin-left:auto}.modes button{min-width:66px}
@@ -90,7 +92,7 @@ article time .part{font-size:12px;font-weight:700;margin:0 0 4px}
 #jump small{font-size:12px;font-weight:500;color:inherit}
 #jump .visible{background:#e0f0e9;color:#075945}
 #jump button:hover{background:#cce6db}
-#week{--axis:56px;--hour:108px;--lane:192px;max-height:76dvh;overflow:auto;margin:12px 0;border:1px solid #ccdcd4;border-radius:7px;scroll-padding:70px 0 10px var(--axis);background:white}
+#week{--axis:56px;--hour:108px;--lane:192px;max-height:clamp(280px,100dvh - var(--top,0px) - 12px,76dvh);overflow:auto;margin:12px 0;border:1px solid #ccdcd4;border-radius:7px;scroll-padding:70px 0 10px var(--axis);background:white}
 .timeline{position:relative;display:grid;grid-template-columns:var(--axis) var(--days);min-width:calc(var(--axis) + var(--units) * var(--lane));font-size:13px}
 .timeline>div:not(:last-child){border-right:1px solid #dbe5df}
 .day-heading,.corner{position:sticky;top:0;z-index:2;padding:7px 10px;background:#f3f7f4;font-weight:650;border-bottom:1px solid #c7d8cf}
@@ -115,6 +117,10 @@ article time .part{font-size:12px;font-weight:700;margin:0 0 4px}
 .session .name{color:#192f28;font-weight:650;overflow-wrap:anywhere}
 .session time{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .session .venue,.session b{font-size:12px}
+.session .terms{font-size:12px;margin-top:4px;overflow-wrap:anywhere}
+@container (height < 140px){.session .terms{display:none}}
+.session.recheck{background:#f7f7f5;border-block:1px dashed #a6aba5}
+.session.recheck b,.session.limited b{color:#824a06}
 .session.untimed{border-block:1px dashed var(--accent);background:white}
 @container (height < 100px){
  .session{font-size:12px;padding:2px 4px}
@@ -156,9 +162,9 @@ article{grid-template-columns:94px minmax(0,1fr);gap:6px 12px;padding:12px 6px}.
 article time{font-size:14px;padding:7px 6px}article time small{font-size:12px}
 .tabs{gap:0}.tabs button{flex:auto;font-size:14px;padding-inline:5px}
 h1{font-size:24px}header>div,nav{gap:9px}main{padding-top:17px}
-#week{--axis:48px;max-height:71dvh}
+#week{--axis:48px}
 #jump{margin-top:4px;width:100%}#jump button{min-width:0;padding-inline:1px}#times{width:100%}
-#period{flex-wrap:wrap}#period button{flex:1 1 45%;white-space:nowrap;font-size:13px}
+#period{flex-wrap:wrap}#period button{flex:1 1 auto;white-space:nowrap;font-size:13px}
 #days{gap:3px}#days button{align-items:center;padding:6px 0;min-height:82px}#days .weekdate{display:block;text-align:center}#days small{font-size:11px}#days strong{font-size:16px}
 #times{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:3px}
 #times button{font-size:12px;padding:4px;gap:4px;min-height:44px;flex-wrap:wrap}#times small{display:none}
@@ -166,6 +172,13 @@ h1{font-size:24px}header>div,nav{gap:9px}main{padding-top:17px}
 .breakdown .none{background:#bac7c1;color:transparent;opacity:.35}
 .compact span{display:none}
 .row{gap:4px}.period button{padding-inline:5px}.brand{font-size:16px}header a{font-size:13px}
+main{padding-top:12px}h1{font-size:19px}.modes button{min-width:52px}
+.tabs{margin:7px 0 10px}.tools{margin-bottom:12px}
+#meta,#total{font-size:12px}
+#alert:not(:empty){font-size:13px;margin-bottom:10px}
+}
+@media(max-width:385px){
+ #period button{flex-basis:45%}
 }
 </style></head>
 <body><header><div><span class="brand"><img src="__HOME__icons/icon-192.png" width="30" height="30" alt="">Tennis Calendar</span>
@@ -181,7 +194,18 @@ h1{font-size:24px}header>div,nav{gap:9px}main{padding-top:17px}
 <div class="tools">
 <div class="period" id="period" role="group" aria-label="Dates"></div>
 <select class="clubpicker" id="venue" aria-label="Club"></select>
-<select id="filter" aria-label="Availability"><option value="all">All sessions</option><option value="calendar">Dated &amp; term</option><option value="register">Registration shown</option><option value="open">Spots reported</option><option value="dated">Verified dates</option><option value="term">Term schedules</option><option value="guest">Guest checkout</option><option value="weekly">Weekly schedules</option></select>
+<select id="filter" aria-label="Session filter">
+<option value="all">All sessions</option>
+<option value="rated">NTRP listed</option>
+<option value="single">Per-class price</option>
+<option value="calendar">Dated &amp; term</option>
+<option value="register">Registration shown</option>
+<option value="open">Spots reported</option>
+<option value="dated">Verified dates</option>
+<option value="term">Term schedules</option>
+<option value="guest">Guest checkout</option>
+<option value="weekly">Weekly schedules</option>
+</select>
 <input id="search" type="search" aria-label="Search clubs or classes" placeholder="Search">
 </div>
 <div class="split">
@@ -223,11 +247,21 @@ const short=d=>fmt(d,{month:'short',day:'numeric'});
 function clock(s){return new Date('2000-01-01T'+s+':00Z').toLocaleTimeString('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit'})}
 const parts=['morning','afternoon','evening'];
 const partOf=start=>start<'12:00'?'morning':start<'17:00'?'afternoon':'evening';
-let timeFilter='',mode='week';
+let timeFilter='',mode='week',offline=false,selectedSession='';
 let regions=[],active=Number(new URLSearchParams(location.search).get('region')||localStorage.getItem('tennis.region')),period=4,club='',day='';
 const timeRange=o=>clock(o.start)+(o.end?' – '+clock(o.end):'');
-const level=o=>o.level?.startsWith('UTR')?o.level+' · NTRP unverified':o.level||(/intro to tennis/i.test(o.title)?'Beginner':'Confirm level');
+function level(o){
+ if(o.level)return o.level.startsWith('UTR')?o.level+' · NTRP unverified':o.level;
+ // Keep the club's own description. Do not translate words or UTR to NTRP.
+ const range=o.title.match(/\b(?:NTRP\s+)?[1-7]\.[05]\s*[-–]\s*[1-7]\.[05]\b\+?/i);
+ if(range&&!/\bUTR\b|\$/i.test(o.title))return range[0];
+ const label=o.title.match(/\b(?:(?:adv\.?|advanced) beginn(?:er|ing)|beginn(?:er|ing)|intermediate|advanced|intro(?: to tennis)?(?: step \d+)?)\b/i);
+ return label?label[0]+' · NTRP unverified':'Confirm level'
+}
 function statusText(o,{open,fresh}){
+ if(!fresh(o))return 'Out of date · Recheck with club';
+ if(o.alternate_start)return 'Time conflict · Club also lists '+clock(o.alternate_start)+' – '+clock(o.alternate_end)+' · Confirm time';
+ if(o.limited_hours_url)return 'Limited hours · Confirm time';
  if(open(o))return o.spots+(o.spots==='1'?' spot':' spots')+' at last check';
  if(o.basis==='term')return 'Term schedule · Confirm availability';
  if(o.basis==='weekly')return 'Weekly · Confirm date';
@@ -243,12 +277,16 @@ function destination(o){
  if(o.link_kind==='occurrence'||/^https:\/\/(?:player\.)?courtreserve\.com\/players\/events\/e-\d+$/.test(url))
   return {url,label:'Event details ↗',exact:true};
  if(/\.my\.accusportview\.com\/$/.test(url))return {url,label:'Club portal ↗'};
+ if(/^https:\/\/app\.courtreserve\.com\/Online\/Portal\/Index\/\d+$/.test(url))return {url,label:'Club portal ↗'};
+ if(/^https:\/\/playtennis\.usta\.com\/[\w-]+\/Coaching\/Summary\//i.test(url))return {url,label:'Series dates ↗'};
  if(/\/Online\/Events\/List\//.test(url))return {url,label:'Club class list ↗'};
  if(/\/Online\/Events\/Details\//.test(url))return {url,label:'Series dates ↗'};
  if(/\.pdf(?:$|[?#])/i.test(url))return {url,label:'Schedule PDF ↗'};
  return {url,label:'Program page ↗'}
 }
+const sessionKey=o=>JSON.stringify([active,o.venue,o.date,o.start,o.title,o.url]);
 function showSession(o,context){
+ selectedSession=sessionKey(o);
  const box=$('session'),body=$('detail'),title=node('h2',o.title);
  title.id='className';
  box.className=partOf(o.start);
@@ -259,7 +297,10 @@ function showSession(o,context){
  if(o.checked_at)body.append(node('small','Checked '+new Date(o.checked_at).toLocaleString('en-US',{timeZone:context.zone,dateStyle:'medium',timeStyle:'short'})));
  const {label,url}=destination(o),source=link(label,url);
  if(source.href)body.append(source);
- box.showModal()
+ if(o.url!==url&&/\.pdf$/i.test(o.url))body.append(link('Schedule PDF ↗',o.url));
+ if(o.limited_hours_url)body.append(link('Holiday hours ↗',o.limited_hours_url));
+ if(o.contact_url)body.append(link('Contact club ↗',o.contact_url));
+ if(!box.open)box.showModal()
 }
 $('session').querySelector('button').onclick=()=>$('session').close();
 $('session').onclick=e=>{if(e.target===$('session'))$('session').close()};
@@ -310,7 +351,8 @@ function layoutDay(items){
 // The full venue and course stay available even when a session is very short.
 function peek(tile,o,context){
  const box=$('peek'),rect=tile.getBoundingClientRect();
- box.replaceChildren(node('strong',o.title),node('div',o.venue+' · '+timeRange(o)),node('div',statusText(o,context)));
+ box.replaceChildren(node('strong',o.title),node('div',o.venue+' · '+timeRange(o)),
+  node('div',[level(o),o.price].filter(Boolean).join(' · ')),node('div',statusText(o,context)));
  box.hidden=false;
  const x=rect.right+8+box.offsetWidth<=innerWidth?rect.right+8:rect.left-box.offsetWidth-8;
  box.style.left=Math.max(4,x)+'px';
@@ -324,12 +366,19 @@ function sessionTile(item,context){
  const tile=node('button','','session '+context.color(o.venue)+(timed?'':' untimed'));
  const time=node('time',timeRange(o));
  time.dateTime=o.date+'T'+o.start;
- const availability=context.open(o)?o.spots+' left':context.fresh(o)&&(o.availability==='full'||o.spots==='0')?'Full':'';
+ const stale=!context.fresh(o);
+ if(stale)tile.classList.add('recheck');
+ if(o.limited_hours_url||o.alternate_start)tile.classList.add('limited');
+ const availability=stale?'Out of date':o.alternate_start?'Time conflict':o.limited_hours_url?'Limited hours':context.open(o)?o.spots+' left':
+  o.availability==='full'||o.spots==='0'?'Full':o.basis==='weekly'?'Weekly · Confirm date':
+  o.fee_basis==='class'&&o.price?o.price:o.basis==='term'?'Term schedule':'';
  const copy=node('span','','session-copy');
  copy.append(node('span',o.title,'name'),time,node('span',o.venue,'venue'));
  if(availability)copy.append(node('b',availability));
+ const terms=[o.level&&!o.title.includes(o.level)?level(o):'',o.price!==availability?o.price:''].filter(Boolean).join(' · ');
+ if(terms)copy.append(node('span',terms,'terms'));
  tile.append(copy);
- const label=[short(o.date),timeRange(o),timed?'':'End unknown',o.venue,o.title,level(o),statusText(o,context)];
+ const label=[short(o.date),timeRange(o),timed?'':'End unknown',o.venue,o.title,level(o),o.price,statusText(o,context)];
  tile.setAttribute('aria-label',label.filter(Boolean).join(' · '));
  tile.setAttribute('aria-haspopup','dialog');
  tile.onpointerenter=e=>{if(e.pointerType==='mouse')peek(tile,o,context)};
@@ -356,7 +405,13 @@ function renderWeek(rows,first,today,context){
  timeline.style.setProperty('--days',weights.map(n=>'minmax(0,'+n+'fr)').join(' '));
  const corner=node('div','Time','corner');
  timeline.append(corner);
- for(const {date,slots} of days){
+ function jumpTo(index,initial=false){
+  const heading=timeline.querySelectorAll('.day-heading')[index];
+  week.scrollLeft=initial&&heading.offsetLeft+heading.offsetWidth<=week.clientWidth?0:heading.offsetLeft-corner.offsetWidth;
+  const track=timeline.querySelectorAll('.track')[index],firstSlot=track?.firstElementChild;
+  week.scrollTop=firstSlot?.offsetTop||0
+ }
+ for(const [index,{date,slots}] of days.entries()){
   const heading=node('div','','day-heading');
   const label=node('span',fmt(date,{weekday:'short',day:'numeric',month:'short'}),'day-label');
   if(date===today){heading.classList.add('today');heading.setAttribute('aria-current','date')}
@@ -366,7 +421,7 @@ function renderWeek(rows,first,today,context){
   const shortcut=node('button','');
   shortcut.append(node('small',fmt(date,{weekday:'short'})),node('span',String(Number(date.slice(-2)))));
   shortcut.setAttribute('aria-label','Jump to '+fmt(date,{weekday:'long',month:'long',day:'numeric'}));
-  shortcut.onclick=()=>{week.scrollLeft=heading.offsetLeft-corner.offsetWidth};
+  shortcut.onclick=()=>jumpTo(index);
   jump.append(shortcut)
  }
  const all=days.flatMap(d=>d.slots);
@@ -400,7 +455,10 @@ function renderWeek(rows,first,today,context){
  }
  week.replaceChildren(timeline);
  if(!all.length)week.append(node('p','No matching classes this week.','muted'));
- if(reset){week.scrollTop=0;week.scrollLeft=0}
+ // Leave room for the actual controls above the grid, even if the first
+ // upcoming class is the last hour on the weekly time axis.
+ week.style.setProperty('--top',Math.round(week.getBoundingClientRect().top+scrollY)+'px');
+ if(reset)jumpTo(Math.max(0,days.findIndex(d=>d.slots.length)),true);
  highlightDates()
 }
 function highlightDates(){
@@ -415,10 +473,22 @@ function highlightDates(){
 $('week').addEventListener('scroll',highlightDates);
 new ResizeObserver(highlightDates).observe($('week'));
 function selectClub(name){club=name;day='';render()}
+function selectRegion(id){
+ active=id;localStorage.setItem('tennis.region',active);
+ $('search').value='';$('filter').value='all';timeFilter='';
+ for(const el of $('times').children)el.setAttribute('aria-pressed',el.dataset.part==='');
+ selectClub('')
+}
 function render(){
+ hidePeek();
  const region=regions.find(r=>r.id===active)||regions[0];
  document.querySelector('.split').hidden=!region;
- if(!region){$('meta').textContent='No saved regions. Add a location in Manage regions.';document.querySelector('.split').hidden=true;return}
+ if(!region){
+  $('session').close();
+  $('regions').replaceChildren();
+  $('meta').textContent=offline?'Cannot refresh the calendar. Check the connection.':'No saved regions. Add a location in Manage regions.';
+  return
+ }
  active=region.id;
  const now=new Date(),zone=region.timezone,today=now.toLocaleDateString('en-CA',{timeZone:zone}),time=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:zone});
  const result=region.result,guide=result?.weekly_guide,stamp=result?.checked_at?new Date(result.checked_at):null;
@@ -431,18 +501,46 @@ function render(){
  if(region.status==='error')notices.unshift('Refresh failed. '+(result?'Previous timetable retained; seat counts hidden.':'No current results.'));
  else if(region.status!=='ready')notices.unshift('Refreshing this region…');
  else if(stale)notices.unshift('Older snapshot. Check availability with the club.');
- $('alert').textContent=notices.join(' · ');
- $('meta').textContent=[region.level,zone,stamp?'Checked '+stamp.toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:zone}):'Awaiting first check',result?.member_checked_at?'Edge '+new Date(result.member_checked_at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',timeZone:zone}):'', 'Partial coverage'].filter(Boolean).join(' · ');
- $('regions').replaceChildren(...regions.map(r=>button(r.query,r.id===active,()=>{active=r.id;localStorage.setItem('tennis.region',active);$('search').value='';$('filter').value='all';selectClub('')})));
+ if(offline)notices.unshift('Cannot refresh the calendar. Seat counts hidden until reconnected.');
+ const warning=$('alert');
+ if(warning.dataset.messages!==JSON.stringify(notices)){
+  warning.dataset.messages=JSON.stringify(notices);
+  warning.replaceChildren();
+  if(notices.length>1){
+   const more=node('details','');
+   more.append(node('summary',notices.length+' coverage notices'),...notices.map(text=>node('p',text)));
+   warning.append(more)
+  }else if(notices.length)warning.textContent=notices[0]
+ }
+ const checkedAt=value=>new Date(value).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:zone});
+ $('meta').textContent=[region.level,zone,stamp?'Checked '+checkedAt(stamp):'Awaiting first check',result?.member_checked_at?'Latest Edge sync '+checkedAt(result.member_checked_at):'', 'Partial coverage'].filter(Boolean).join(' · ');
+ $('regions').replaceChildren(...regions.map(r=>button(r.query,r.id===active,()=>selectRegion(r.id))));
  const labels=['3 weeks','This week','Next week',short(add(monday,14))+' – '+short(add(monday,20)),'Next 7 days'];
  const weekly=mode==='week';
  $('period').replaceChildren(...(weekly?[4,1,2,3]:[0,1,2,3]).map(i=>button(labels[i],period===i,()=>{period=i;day='';render()})));
- const fresh=o=>o.origin==='member'?!o.stale&&now-new Date(o.checked_at)<3600000:!stale;
- const open=o=>fresh(o)&&o.basis==='dated'&&Number(o.spots)>0;
+ const fresh=o=>!offline&&(o.origin==='member'?!o.stale&&now-new Date(o.checked_at)<3600000:!stale);
+ const verified=o=>fresh(o)&&o.basis==='dated';
+ const term=o=>fresh(o)&&o.basis==='term';
+ const open=o=>verified(o)&&Number(o.spots)>0;
  const inRange=(guide?.options||[]).filter(o=>o.date>=first&&o.date<=last&&(o.date>today||(o.date===today&&o.start>time)));
  const query=$('search').value.trim().toLowerCase(),filter=$('filter').value;
- const matched=inRange.filter(o=>(!timeFilter||partOf(o.start)===timeFilter)&&[o.title,o.venue,o.level].join(' ').toLowerCase().includes(query)&&
- (filter==='all'||filter===o.basis||(filter==='calendar'&&['dated','term'].includes(o.basis))||(filter==='register'&&fresh(o)&&o.access==='Registration shown')||(filter==='open'&&open(o))||(filter==='guest'&&o.access==='Guest checkout')));
+ function matches(o){
+  if(timeFilter&&partOf(o.start)!==timeFilter)return false;
+  if(![o.title,o.venue,o.level].join(' ').toLowerCase().includes(query))return false;
+  switch(filter){
+   case 'all':return true;
+   case 'rated':return !/\bUTR\b/i.test(level(o))&&/\b[1-7]\.[05]\b/.test(level(o));
+   case 'single':return fresh(o)&&o.price&&(o.fee_basis==='class'||/\b(?:drop-in class|per session)\b/i.test(o.price)||
+     (destination(o).exact&&/^\$\d+(?:\.\d{2})?(?: \+ tax)?$/.test(o.price)));
+   case 'calendar':return fresh(o)&&['dated','term'].includes(o.basis);
+   case 'register':return fresh(o)&&o.access==='Registration shown';
+   case 'open':return open(o);
+   case 'guest':return fresh(o)&&o.access==='Guest checkout';
+   case 'dated':return verified(o);
+   default:return o.basis===filter
+  }
+ }
+ const matched=inRange.filter(matches);
  const known=new Map((result?.clubs||[]).map(v=>[v.club,v]));
  const venues=[...new Set([...known.keys(),...inRange.map(o=>o.venue)])];
  const color=v=>'venue-'+(venues.indexOf(v)%8);
@@ -450,7 +548,11 @@ function render(){
  $('venue').replaceChildren(new Option('All clubs',''),...venues.map(v=>new Option(v,v)));$('venue').value=club;
  $('clubs').replaceChildren(...['',...venues].map(v=>{
   const options=matched.filter(o=>!v||v===o.venue),b=button('',v===club,()=>selectClub(v));
-  b.append(node('strong',v||'All clubs'),node('small',options.length+' options · '+options.filter(x=>x.basis==='dated').length+' dated'));
+  const termCount=options.filter(term).length,dated=options.filter(verified).length;
+  const counts=[options.length+(options.length===1?' option':' options')];
+  if(termCount)counts.push(termCount+' term');
+  if(dated||!termCount)counts.push(dated+' verified');
+  b.append(node('strong',v||'All clubs'),node('small',counts.join(' · ')));
   if(v){
    if(weekly)b.className='swatch '+color(v);
    const record=known.get(v);
@@ -463,17 +565,25 @@ function render(){
  const selected=known.get(club),info=$('clubinfo');info.replaceChildren();
  if(selected){
   const checked=selected.member_checked_at;
-  const note=checked?'Edge · '+new Date(checked).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:zone}):selected.checked?selected.note:'Source unavailable';
+  const note=checked?'Edge · '+checkedAt(checked):selected.checked?selected.note:'Source unavailable';
   info.append(node('span',note),link('Club schedule ↗',selected.url));
+  const hours=Object.entries(selected.hours||{}).filter(([d])=>d>=first&&d<=last);
+  if(hours.length){
+   info.append(node('span',hours.map(([d,state])=>short(d)+(state==='closed'?' closed':' limited hours')).join(' · '),'warn'),
+    link('Holiday hours ↗',selected.hours_url))
+  }
  }
  $('range').textContent=short(first)+' – '+short(last);
  const context={open,fresh,zone,color};
+ if($('session').open){
+  const current=inRange.find(o=>sessionKey(o)===selectedSession);
+  if(current)showSession(current,context);
+  else $('session').close()
+ }
  $('week').hidden=$('jump').hidden=!weekly;
  $('days').hidden=$('list').hidden=weekly;
  $('list').replaceChildren();
  $('days').replaceChildren();
- if(weekly)renderWeek(rows,first,today,context);
- else $('week').replaceChildren();
  for(let d=first;!weekly&&d<=last;d=add(d,1)){
   const key=d,items=rows.filter(o=>o.date===d),count=items.length,b=button('',d===day,()=>{day=day===key?'':key;render()});
   if(!count)b.className='quiet';
@@ -498,7 +608,11 @@ function render(){
   $('days').append(b)
  }
  const shown=rows.filter(o=>!day||day===o.date);
- $('total').textContent=shown.length+' options · '+shown.filter(o=>o.basis==='dated').length+' verified dates · '+shown.filter(open).length+' with spots';
+ const expired=shown.filter(o=>!fresh(o)).length;
+ const terms=shown.filter(term).length;
+ $('total').textContent=shown.length+' options · '+(terms?terms+' term times · ':'')+shown.filter(verified).length+' verified dates · '+shown.filter(open).length+' with spots'+(expired?' · '+expired+' out of date':'');
+ if(weekly)renderWeek(rows,first,today,context);
+ else {delete $('week').dataset.key;$('week').replaceChildren()}
  const list=$('list');let prev='';
  if(!weekly&&!shown.length&&!selected?.note)list.append(node('p',guide?'No matching classes found in the checked sources.':'No course data yet.','muted'));
  for(const o of weekly?[]:shown){
@@ -538,11 +652,14 @@ $('venue').onchange=e=>selectClub(e.target.value);
 
 async function load(){
  try{
-  const response=await fetch('__HOME__api/discovery',{cache:'no-store'});
+  const response=await fetch('__HOME__api/discovery',{cache:'no-store',signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error();
-  regions=(await response.json()).locations;
-  render()
- }catch{$('alert').textContent='Cannot refresh the calendar. Check the connection.'}
+  const {locations}=await response.json();
+  if(!Array.isArray(locations))throw Error();
+  regions=locations;
+  offline=false
+ }catch{offline=true}
+ render();
  setTimeout(load,regions.some(r=>['running','queued'].includes(r.status))?6000:60000)
 }
 load();

@@ -20,7 +20,7 @@ from .browser_documents import BrowserDocument
 from .browser_protocol import AUTH_HOST, BrowserRequest, read_url
 from .browser_runtime import BrowserLaunchError, BrowserReadError, read_browser
 from .clinic_grid import clinic_grid_courses
-from .club_schedules import catalog, monthly_slots, term_slots
+from .club_schedules import catalog, holiday_hours, monthly_slots, term_slots
 from .courtreserve_discovery import RegistrationOccurrence, courtreserve_observation
 from .discovery_agent import AgentDiscoveryError, DiscoveryRequest, SourceUnavailable
 from .discovery_sources import clinic_download
@@ -32,8 +32,15 @@ from .public_documents import (
     search_public_courses,
     weekly_operator,
 )
+from .public_registration import adult_clinic_links, confirm_weekly_dates
 from .public_schedules import timetable_courses
 from .public_web import Page, PageLink
+from .seasonal_tables import (
+    holiday_camp_slots,
+    matches_club_portal,
+    schedule_downloads,
+    seasonal_slots,
+)
 from .weekly_guide import operator_slots, weekly_guide
 
 
@@ -172,8 +179,12 @@ def merge_sessions(options: list[dict[str, str]]) -> list[dict[str, str]]:
             first["level"] = " / ".join(
                 dict.fromkeys(r["level"] for r in matches if r.get("level"))
             )
-            if len({r.get("price") for r in matches}) > 1:
-                first["price"] = ""
+            # A rating page can omit the drop-in rate. Only display fee terms
+            # explicitly shared by every rating, never extend a rate to another group.
+            prices = [r.get("price", "").split(" · ") for r in matches]
+            first["price"] = " · ".join(
+                rate for rate in prices[0] if all(rate in other for other in prices[1:])
+            )
             result.append(first)
         else:
             result.extend(matches)
@@ -321,7 +332,9 @@ async def collect(location: dict[str, Any], now: datetime, app: AppConfig) -> di
                 warnings.append(f"{name}: {exc.reason.value.replace('_', ' ')}")
             except (TimeoutError, AgentDiscoveryError, ValueError):
                 warnings.append(f"{name}: catalog unavailable")
+    hours: dict[str, tuple[str, dict[str, str]]] = {}
     # Preserve directory leads only if not contradicted by an observed detail.
+    extra_reads = 12
     for url, page in zip(selected, documents):
         if page is None:
             if url not in web:
@@ -341,7 +354,30 @@ async def collect(location: dict[str, Any], now: datetime, app: AppConfig) -> di
             continue
         pages.append(page)
         if program := programs.get(url):
+            if page.url == url and (policy := holiday_hours(page, start, 21)):
+                hours[program.club] = (page.url, policy)
+                continue
             listings.extend(term_slots(page, program.club))
+            downloads = list(schedule_downloads(page).items()) if page.url == url else []
+            if len(downloads) > extra_reads:
+                warnings.append("Some schedules were not inspected")
+            downloads = downloads[:extra_reads]
+            extra_reads -= len(downloads)
+            pdfs_read = await asyncio.gather(*(read(link) for link, _ in downloads))
+            for (pdf_url, year), pdf in zip(downloads, pdfs_read):
+                if pdf is None or pdf.url != pdf_url:
+                    warnings.append(f"{program.club}: seasonal timetable unavailable")
+                    continue
+                if not matches_club_portal(page, pdf):
+                    warnings.append(f"{program.club}: registration portal mismatch")
+                    continue
+                pages.append(pdf)
+                rows = holiday_camp_slots(pdf, program.club, year) or seasonal_slots(
+                    pdf, program.club, year
+                )
+                if not rows:
+                    warnings.append(f"{program.club}: seasonal timetable not recognized")
+                listings.extend(rows)
             if program.monthly:
                 pdfs = [
                     link.url
@@ -379,10 +415,24 @@ async def collect(location: dict[str, Any], now: datetime, app: AppConfig) -> di
                     weekly=listings,
                     venue=page.title.split("|")[-1].strip(),
                 )
-        for course in timetable_courses(page, zone, start) or []:
+        schedule = timetable_courses(page, zone, start) or []
+        for course in schedule:
             if not course.get("price"):
                 course["price"] = member_rates(course["evidence"])
-            courses.append(course)
+        if (program or url in location["sources"]) and any(
+            c.get("schedule_basis") == "weekly_timetable" for c in schedule
+        ):
+            links = adult_clinic_links(page)
+            if len(links) > extra_reads:
+                warnings.append("Some schedules were not inspected")
+            links = links[:extra_reads]
+            extra_reads -= len(links)
+            details = await asyncio.gather(*(read(link.url) for link in links))
+            for link, detail in zip(links, details):
+                if detail is not None:
+                    pages.append(detail)
+                    confirm_weekly_dates(schedule, link, detail, zone, start)
+        courses.extend(schedule)
     # A capped public directory may show only the next occurrence for each class.
     # Recover weekly programs, without borrowing that occurrence's inventory.
     candidates = [
@@ -405,11 +455,29 @@ async def collect(location: dict[str, Any], now: datetime, app: AppConfig) -> di
                 if (slot["venue"].casefold(), when, slot["start"]) not in dated:
                     listings.append({**slot, "date": when})
     guide = weekly_guide(start, zone, level, listings, courses, tuple(pages), horizon=21)
-    guide["options"] = merge_sessions(guide["options"])
-    known = [
-        dict(club=c.club, url=c.pages[0], note=c.note, checked=any(p.url in c.pages for p in pages))
-        for c in clubs
-    ]
+    options = []
+    for row in merge_sessions(guide["options"]):
+        # Holiday policies qualify recurring schedules, never explicit event dates.
+        if row["basis"] in ("weekly", "term") and row["venue"] in hours:
+            source, policy = hours[row["venue"]]
+            if policy.get(row["date"]) == "closed":
+                continue
+            if policy.get(row["date"]) == "limited":
+                row["limited_hours_url"] = source
+        options.append(row)
+    guide["options"] = options
+    checked_pages = {p.url for p in pages} - {url for url, _ in hours.values()}
+    known: list[dict[str, Any]] = []
+    for c in clubs:
+        club: dict[str, Any] = dict(
+            club=c.club,
+            url=c.pages[0],
+            note=c.note,
+            checked=any(u in checked_pages for u in c.pages),
+        )
+        if c.club in hours:
+            club["hours_url"], club["hours"] = hours[c.club]
+        known.append(club)
     if not guide["options"] and warnings:
         raise SourceUnavailable("No fresh course evidence")
     return dict(

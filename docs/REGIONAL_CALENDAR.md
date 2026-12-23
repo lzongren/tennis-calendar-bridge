@@ -86,6 +86,36 @@ matching the start of its category label, for example `North` in
 `monthly` follows same-site Schedule & Prices documents in the supported
 adult PDF format. A listing alone cannot guarantee a site is parseable.
 
+For holiday camps, configure the venue's public schedule page, not a seasonal
+PDF URL. The regional reader follows same-site links labeled "Adult Holiday
+Camps" with a publication year. It reads the adult tennis table with day,
+dates, time, and resident/non-resident fees. Each camp day appears separately;
+the fee covers the whole camp. A level name is not a verified NTRP rating,
+and a player-to-coach ratio is not a seat count.
+
+The same page can publish seasonal **Adult Tennis** and **Weekly Coach Specific
+Clinics** PDFs. The calendar checks the publication year, weekday, first and
+last dates, and stated term length. It shows prepaid resident/non-resident
+rates separately from daily clinic fees. An approval requirement is not an
+invitation to register. The source PDF and its explicitly linked club portal
+are separate destinations, neither implies live availability.
+
+Use **NTRP listed** to hide unrated and UTR-only options, or **Per-class
+price** to focus on single-session fees rather than multi-week packages.
+Neither filter relaxes the region's level range. **Spots reported** still
+requires a fresh, dated observation with a positive count.
+
+For ongoing clinics, saved pages can link to public USTA adult clinic summaries.
+An explicit session for the same club, weekday and time replaces the weekly
+estimate. Unverified weeks remain labeled weekly; neither source implies space.
+
+Add a club's annual closure FAQ to its public program pages when available.
+Recognized full-day closures suppress that venue's recurring slots only.
+Limited-hour days retain their times with a warning and link to the policy.
+Individually published event dates and other venues are not overridden.
+Old results remain visible for reference but do not count as verified dates
+or available spots.
+
 ## Optional Edge Companion
 
 1. Generate a dedicated random import key (for example, `openssl rand -hex 32`).
@@ -116,6 +146,9 @@ adult PDF format. A listing alone cannot guarantee a site is parseable.
    Only an unambiguous match on title, local date, start and end gets a
    same-organization event link. The reader never follows a registration
    or waitlist action. If the Agenda cannot be read, the list still syncs.
+   A date range with only a **Register** button and no individual dates
+   is skipped and counted in the extension status. Other missing series
+   links or incomplete date tables still stop that import.
    AccuSportView can draw a date header
    without updating the classes in a hidden tab. Before reading that grid,
    the extension moves its own hidden tab to a temporary focused window and

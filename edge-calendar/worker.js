@@ -151,10 +151,11 @@ async function collect(config, url, reader, attempt=1) {
     failure = 'Private calendar unreachable.';
     stage='network';
     log('upload');
+    const {seriesOnly, ...calendar} = data;
     const response = await fetch(config.app+'api/discovery/member-calendar',{
       method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',
       headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},
-      body:JSON.stringify(data),signal:AbortSignal.timeout(15000)
+      body:JSON.stringify(calendar),signal:AbortSignal.timeout(15000)
     });
     if (!response.ok) {
       log('rejected',0,response.status);
@@ -163,7 +164,7 @@ async function collect(config, url, reader, attempt=1) {
     const {accepted}=await response.json();
     if (!Number.isInteger(accepted) || accepted<1) throw new Error();
     log('accepted',0,accepted);
-    return {accepted};
+    return {accepted,seriesOnly};
   } catch {
     log(stage);
     await progress(config,'failed');
@@ -210,6 +211,7 @@ async function run(manual, followup) {
     paused[name] = Boolean(result.paused);
     let msg = result.paused ? 'Paused. Sign in and select Sync now.' :
       result.error || 'Synced '+result.accepted+' class times';
+    if (result.seriesOnly) msg+=' · '+result.seriesOnly+' series without individual dates skipped';
     if (grid && !result.paused) {
       const retry=result.error && result.retry!==false && attempt<3;
       if (retry || (result.accepted && remaining>1)) {
@@ -307,7 +309,7 @@ chrome.runtime.onMessage.addListener((message,sender)=>{
 chrome.runtime.onInstalled.addListener(async () => {
   if (await recovery) return;
   const path=chrome.runtime.getManifest().optional_host_permissions;
-  if (path?.length) return;
+  if (path?.length || (await chrome.storage.local.get('config')).config) return;
   try {
     const setup = await fetch(chrome.runtime.getURL('setup.json'));
     const {source,app,key,grid,shared,branches,preview} = await setup.json();
