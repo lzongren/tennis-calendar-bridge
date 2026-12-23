@@ -38,6 +38,10 @@ class BrowserReadError(Exception):
     """Fixed error codes only; never propagate a portal response or account text."""
 
 
+class BrowserLaunchError(BrowserReadError):
+    """Anonymous Chromium could not start; no page was requested."""
+
+
 class LaunchOptions(TypedDict):
     headless: bool
     channel: str
@@ -361,7 +365,10 @@ async def _read_browser(
                 str(profile), service_workers="block", accept_downloads=False, **options
             )
         else:
-            browser = await playwright.chromium.launch(**options)
+            try:
+                browser = await playwright.chromium.launch(**options)
+            except PlaywrightError:
+                raise BrowserLaunchError("worker_unavailable") from None
             context = await browser.new_context(service_workers="block", accept_downloads=False)
         try:
             await context.route("**/*", network.handle)

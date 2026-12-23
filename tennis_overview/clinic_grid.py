@@ -2,7 +2,7 @@
 
 import hashlib
 import re
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 from .public_web import Page
@@ -16,7 +16,30 @@ ENTRY = re.compile(rf"(?:(?P<name>[a-z][a-z -]+)\s+\((?P<named>{LEVEL})\)|(?P<ba
 DAYS = {key.lower(): day for day in WEEKDAYS for key in (day, day[:3])}
 
 
-def clinic_grid_courses(page: Page, start: date) -> list[dict[str, Any]] | None:
+def local_interval(slot: str) -> tuple[str, str] | None:
+    bounds = re.split(r"\s*[-\u2013]\s*", slot.lower())
+
+    def minutes(clock: str) -> list[int]:
+        match = re.fullmatch(r"(\d{1,2})(?::(\d\d))?\s*([ap])?m?", clock)
+        if not match or not 1 <= int(match[1]) <= 12 or int(match[2] or 0) >= 60:
+            return []
+        base = int(match[1]) % 12 * 60 + int(match[2] or 0)
+        return [
+            base + offset for marker, offset in (("a", 0), ("p", 720)) if match[3] in (None, marker)
+        ]
+
+    if len(bounds) != 2:
+        return None
+    intervals = [(a, b) for a in minutes(bounds[0]) for b in minutes(bounds[1]) if 0 < b - a <= 240]
+    if len(intervals) != 1:
+        return None
+    a, b = intervals[0]
+    return f"{a // 60:02}:{a % 60:02}", f"{b // 60:02}:{b % 60:02}"
+
+
+def clinic_grid_courses(
+    page: Page, start: date, *, weekly: list[dict[str, str]] | None = None, venue: str = ""
+) -> list[dict[str, Any]] | None:
     if page.content_type != "application/pdf" or "[PDF page 2]" in page.text:
         return None
     lines = page.text.splitlines()
@@ -75,6 +98,22 @@ def clinic_grid_courses(page: Page, start: date) -> list[dict[str, Any]] | None:
             level = (label["bare"] or label["named"]).strip()
             title = f"{label['name'] or 'Adult clinic'} ({level}) | {day} {slot}"
             evidence = "\n".join([season[0], since[0], price, heads[col][0], slot, value])
+            if weekly is not None and (times := local_interval(slot)):
+                projected = start + timedelta(days=(WEEKDAYS.index(day) - start.weekday()) % 7)
+                if projected.year == effective.year:
+                    weekly.append(
+                        dict(
+                            title=label["name"] or "Adult clinic",
+                            venue=venue,
+                            date=projected.isoformat(),
+                            start=times[0],
+                            end=times[1],
+                            level=level,
+                            url=page.url,
+                            price=price,
+                            basis="weekly",
+                        )
+                    )
             by_day[day].append(
                 {
                     "id": hashlib.sha256(f"{page.url}\n{evidence}".encode()).hexdigest()[:20],

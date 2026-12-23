@@ -26,6 +26,7 @@ class PlayerEvent:
     price: str
     spots: int
     level: str
+    guest_checkout: bool = False
 
 
 def player_event(soup: BeautifulSoup, url: str) -> PlayerEvent | None:
@@ -79,7 +80,17 @@ def player_event(soup: BeautifulSoup, url: str) -> PlayerEvent | None:
     ):
         level = rating[0]
     return (
-        PlayerEvent(title, start.isoformat(), end.isoformat(), price[1], spots, level)
+        PlayerEvent(
+            title,
+            start.isoformat(),
+            end.isoformat(),
+            price[1],
+            spots,
+            level,
+            "Online registration" in fields
+            and fields["Online registration"].get_text(" ", strip=True).casefold()
+            == "guest checkout available, no account required",
+        )
         if title
         else None
     )

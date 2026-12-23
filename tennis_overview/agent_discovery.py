@@ -52,7 +52,7 @@ async def discover_async(app: AppConfig, location: dict[str, Any]) -> dict[str, 
             backend.refiner = browser.refine
             backend.venue_renderer = browser.render_venue
         result = await run_discovery_agent(request, backend, model, limits=limits, usage=usage)
-        return backend.result(result, request)
+        return await backend.finish_result(result, request)
 
 
 async def run_until_stopped(

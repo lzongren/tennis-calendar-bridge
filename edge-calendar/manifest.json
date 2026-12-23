@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "Tennis Calendar · Club Sync",
+  "description": "Read adult tennis schedules in a separate tab and sync course fields to your private calendar.",
+  "version": "0.2.9",
+  "permissions": [
+    "storage",
+    "scripting",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://app.courtreserve.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://*.my.accusportview.com/*",
+    "http://127.0.0.1/*",
+    "https://*.ts.net/*"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "options_page": "settings.html",
+  "action": {
+    "default_title": "Tennis Calendar settings"
+  }
+}

@@ -405,3 +405,37 @@ and local time. A recognized response with no public event links permits one
 broader query (weekday and start time). A denied or unrecognized response does
 not. At most three new event pages from this second index are read; ads, booking
 portals, repeated event IDs and snippets are not registration evidence.
+
+### Weekly options versus exact occurrences
+
+The anonymous area runner also returns a `weekly_guide` for seven local dates
+starting at the requested date. It uses the same city, level and date inputs;
+do not supply expected operators or registration URLs. Options are not bookings:
+
+- **Directory listing:** a dated program card owned by a regional tennis venue.
+  Its listed fee is useful even when no end time or numeric rating is published.
+- **Weekly timetable:** a weekday and clock from an observed public operator
+  program or linked adult clinic PDF. Its date is projected for comparison, not
+  evidence that the program runs that week. Keep conditional prices intact.
+- **Published session:** an explicit dated session. A remaining-seat count or
+  guest checkout claim additionally needs the matching single-occurrence detail.
+
+The guide can follow observed regional facility pages and search for the official
+adult program of up to two venues missing from the week's catalog. It does not
+enumerate every club in a metro or treat a failed search as an empty market.
+Keep independent evidence for the exact-occurrence scorer; aggregate guide
+counts do not pass a booking, price, or seat-count acceptance test.
+After the model run finishes, the guide may inspect up to six already-listed
+public event links that were not read or denied during the run. These reads
+enrich guide rows only, not the planner's audit or the strict occurrence scorer.
+
+To preview an already saved anonymous run, install the dev dependencies and
+Playwright Chromium, then run:
+
+```sh
+python -m benchmarks.preview_week report.json --city "Example City" \
+  --level "NTRP 3.5-4.0" --output preview.html
+```
+
+The preview uses the application's renderer with intercepted local fixture
+responses and exports only the guide, without credentials or live admin controls.

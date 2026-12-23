@@ -3,6 +3,8 @@ services:
     build: .
     restart: unless-stopped
     env_file:
+      - path: .regional.env
+        required: false
       - .env
       - path: .inference.env
         required: false
@@ -16,3 +18,4 @@ services:
     volumes:
       - ./data:/data
       - ./config/clubs.toml:/config/clubs.toml:ro
+      - ./config/regional:/config/regional:ro

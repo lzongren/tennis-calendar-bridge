@@ -81,3 +81,20 @@ def test_clinic_link_to_records_keeps_seats_and_single_price_unknown():
         assert extractor.extract.await_count == 1
 
     asyncio.run(run())
+
+
+def test_guide_projects_weekdays_but_not_availability():
+    from tennis_overview.weekly_guide import weekly_guide
+    from tennis_overview.clinic_grid import local_interval
+
+    weekly = []
+    sunday = date(2030, 11, 17)
+    clinic_grid_courses(grid(), sunday, weekly=weekly, venue="Example Club")
+    guide = weekly_guide(sunday, "America/Los_Angeles", "2.5-3.5", weekly + weekly, [])
+    assert [(o["date"], o["start"], o["end"]) for o in guide["options"]] == [
+        ("2030-11-18", "19:00", "20:30"),
+        ("2030-11-20", "16:00", "17:30"),
+    ]
+    assert all(o["basis"] == "weekly" and "spots_left" not in o for o in guide["options"])
+    assert local_interval("10:30-12p") == ("10:30", "12:00")
+    assert local_interval("8-8a") is None

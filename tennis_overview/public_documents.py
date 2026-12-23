@@ -5,16 +5,18 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import sys
 import tempfile
 from datetime import date
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from pydantic import TypeAdapter
 
 from .discovery_agent import SourceUnavailable, TransientSourceError
 from .public_web import Page, public_url
-from .venue_schedules import Reader, Trace, index_scope, venue_details
+from .venue_schedules import Reader, Trace, index_scope, venue_details, venue_site
 
 MAX_OUTPUT = 1_000_000
 
@@ -56,15 +58,36 @@ async def search_public_courses(
     on_date: date | None = None,
     venue_renderer: Reader | None = None,
     trace: Trace | None = None,
+    weekly: list[dict[str, str]] | None = None,
 ) -> list[dict[str, str]]:
     """Anonymous public search, without inheriting model or portal credentials."""
     if on_date is not None and focus == "registration" and not subject:
         try:
             payload = json.dumps(
-                {"city": city, "level": level, "date": on_date.isoformat()}
+                {
+                    "city": city,
+                    "level": level,
+                    "date": on_date.isoformat(),
+                    **({"week": True} if weekly is not None else {}),
+                }
             ).encode()
             raw = await run_public_worker("directory", payload, timeout=30)
-            rows = TypeAdapter(list[dict[str, str]]).validate_json(raw)
+            if weekly is None:
+                rows = TypeAdapter(list[dict[str, str]]).validate_json(raw)
+            else:
+                envelope = TypeAdapter(dict[str, list[dict[str, str]]]).validate_json(raw)
+                rows = envelope["rows"]
+                weekly.extend(envelope["week"][:128])
+                represented = {s["venue"].casefold() for s in envelope["week"]}
+                missing = [
+                    o
+                    for o in envelope.get("operators", [])
+                    if o["club"].casefold() not in represented
+                ]
+                additions = await asyncio.gather(
+                    *(weekly_operator(o["club"], o["town"], on_date, trace) for o in missing[:2])
+                )
+                weekly.extend(slot for group in additions for slot in group)
             if 0 < len(rows) <= 12:
                 cards = [
                     {
@@ -143,6 +166,54 @@ async def refine_public_courses(subject: str, city: str, year: int) -> list[dict
     return await search_public_courses(
         city, "", year, "registration", subject=validate_search_subject(subject)
     )
+
+
+async def weekly_operator(
+    club: str, town: str, day: date, trace: Trace | None = None
+) -> list[dict[str, str]]:
+    from .weekly_guide import rated_clinic_slots
+
+    scope = index_scope(club, day, "")
+
+    def observed(stage: str, source: str = scope) -> None:
+        if trace:
+            trace("weekly_operator_" + stage, source)
+
+    observed("attempt")
+    try:
+        async with asyncio.timeout(16):
+            hits = await venue_index(club, town, day, "")
+            candidates = [row["href"] for row in hits if venue_site(row["href"], club)]
+            candidates.sort(key=lambda u: not re.search(r"adult|clinic", urlsplit(u).path, re.I))
+            if not candidates:
+                observed("no_brand_hit")
+                return []
+            observed("selected", candidates[0])
+            page = await read_public_document(candidates[0])
+            if not venue_site(page.url, club):
+                return []
+            slots = rated_clinic_slots(page, club.title(), day)
+            if slots:
+                observed("slots", page.url)
+                return slots
+            for link in page.link_details:
+                if (
+                    link.url != page.url
+                    and venue_site(link.url, club)
+                    and re.fullmatch(r"adult (?:tennis|programs?|clinics?)", link.title, re.I)
+                ):
+                    detail = await read_public_document(link.url)
+                    slots = (
+                        rated_clinic_slots(detail, club.title(), day)
+                        if venue_site(detail.url, club)
+                        else []
+                    )
+                    observed("slots" if slots else "no_slots", detail.url)
+                    return slots
+            observed("no_program", page.url)
+    except (SourceUnavailable, TimeoutError, ValueError, KeyError):
+        observed("unavailable")
+    return []
 
 
 @dataclass(frozen=True)

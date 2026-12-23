@@ -1,6 +1,7 @@
 """Acceptance: public HTML -> discovery storage/API -> visible calendar entries."""
 
 import os
+import re
 import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -132,6 +133,15 @@ def test_realistic_source_html_reaches_calendar_and_week_navigation(
         page.goto(f"http://127.0.0.1:{populated_server.server_port}/tennis/discover")
         expect(page.locator("#range")).to_have_text("Oct 26 - Nov 1")
         expect(page.locator("#calendar .course")).to_have_count(4)
+        if populated_server.config.app.discovery_agent_enabled:
+            expect(page.locator("#guide")).to_be_visible()
+            expect(page.locator("#guideRows")).to_contain_text("Weekly timetable")
+            expect(page.locator("#guideRows")).to_contain_text("Confirm date")
+            expect(page.locator("#guideRows a").first).to_have_attribute(
+                "href", re.compile("^https://")
+            )
+        else:
+            expect(page.locator("#guide")).to_be_hidden()
         wed = page.locator('[data-start="2026-10-28T19:00:00-07:00"]')
         expect(wed).to_be_visible()
         expect(wed.locator("time")).to_have_text("7:00 PM - 8:00 PM")
@@ -231,6 +241,14 @@ def test_undated_only_result_is_visible_without_a_spurious_calendar(width):
             page.get_by_role("heading", name="Published weekly times · Confirm dates")
         ).to_be_visible()
         expect(page.locator("#datedView")).to_be_hidden()
+        page.evaluate("""() => renderGuide({
+            start:'2026-10-25',end:'2026-10-31',timezone:'America/Los_Angeles',options:[
+            {date:'2026-10-25',start:'13:00',end:'14:00',title:'Finished clinic',venue:'Club',basis:'weekly',url:'https://club.example.org/',price:'$20'},
+            {date:'2026-10-26',start:'18:00',end:'19:00',title:'Monday clinic',venue:'Club',basis:'listed',url:'https://club.example.org/',price:'$20'}
+        ]})""")
+        expect(page.locator("#guideRows")).to_contain_text("No remaining options found")
+        expect(page.locator("#guideRows")).not_to_contain_text("Finished clinic")
+        expect(page.locator("#guideRows")).to_contain_text("Monday clinic")
         item = page.locator("#pending article")
         expect(item).to_contain_text(course["price"])
         expect(item).not_to_contain_text("spots left")

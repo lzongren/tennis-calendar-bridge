@@ -81,6 +81,32 @@ def test_directory_expansion_uses_city_distance_and_observed_slugs() -> None:
     ]
 
 
+def test_weekly_directory_visits_linked_operator_and_keeps_unknown_level_as_a_lead():
+    weekly = []
+
+    def read(url):
+        if "/tennis-courts/" in url:
+            return facility("santa-clara", "Santa Clara").encode()
+        if "/players/events/us/" in url:
+            return card(301, title="Adult drills 4.0").encode()
+        assert url.endswith("/santa-clara/club")
+        return (
+            f"<h1>{VENUE}</h1>"
+            + card(302, title="Advanced Drop In", day="2030-06-17")
+            + card(303, day="2030-06-18")
+            + card(304, title="Junior tennis")
+            + card(305, title="Adult clinic 2.0")
+        ).encode()
+
+    strict = regional_courses("San Jose, CA", "3.5-4.0", DAY, read=read, weekly=weekly)
+    assert [c["title"] for c in strict] == ["Adult drills 4.0"]
+    assert [(c["title"], c["price"]) for c in weekly] == [
+        ("Adult drills 4.0", "$40"),
+        ("Advanced Drop In", "$40"),
+    ]
+    assert all(c["basis"] == "listed" and "spots_left" not in c for c in weekly)
+
+
 @pytest.mark.parametrize(
     "heading, last, expected",
     [
