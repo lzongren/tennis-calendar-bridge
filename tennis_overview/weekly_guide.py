@@ -6,12 +6,49 @@ from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
-from .clinic_grid import local_interval
+from .clinic_grid import CLOCK, local_interval
 from .discovery import matches_level
 from .player_event import event_path
 from .public_schedules import WEEKDAYS
 from .public_web import Page
 from .venue_schedules import matches_row
+
+
+_PROGRAM_FEE = re.compile(
+    r"Price for (\d+(?:-week session| drop-in class)):\s*"
+    r"(\$\d+(?:\.\d{2})?(?: \+ tax)?(?: \(prorated for \d+-minute classes\))?)",
+    re.I,
+)
+
+
+def _program_price(lines: list[str], heading: int, end: int, title: str) -> str:
+    """Read this table's adjacent fee block, never the previous program's footer."""
+    if lines[end : end + 1] == ["Register"]:
+        end += 1
+    block = lines[end : end + 2]
+    if not block or not _PROGRAM_FEE.match(block[0]):
+        # Some programs publish fees between their own description and schedule.
+        end = heading - int(lines[heading - 1 : heading] == ["Register"])
+        begin = end
+        while begin > 0 and _PROGRAM_FEE.match(lines[begin - 1]):
+            begin -= 1
+        if begin == end:
+            return ""
+        name = re.sub(r" Clinic$", "", title, flags=re.I)
+        for line in reversed(lines[max(0, begin - 10) : begin]):
+            if line == "Register" or line.endswith(" Schedule"):
+                return ""
+            if re.fullmatch(rf"{re.escape(name)}(?: Clinic)?(?: [1-7]\.[05]\+?)?", line, re.I):
+                break
+        else:
+            return ""
+        block = lines[begin:end]
+    fees: list[str] = []
+    for line in block:
+        if not _PROGRAM_FEE.match(line):
+            break
+        fees.extend(f"{price} / {label}" for label, price in _PROGRAM_FEE.findall(line))
+    return " · ".join(dict.fromkeys(fees))
 
 
 def program_slots(page: Page, start: date) -> list[dict[str, str]]:
@@ -60,14 +97,10 @@ def program_slots(page: Page, start: date) -> list[dict[str, str]]:
             pos += 2
             if allocation and pos < len(lines) and lines[pos].isdigit():
                 pos += 1
-        if section and pos < len(lines) and lines[pos].startswith("Price for "):
-            fees = re.findall(
-                r"Price for ([\d-]+(?:week session| drop-in class)):\s*(\$[\d.]+(?: \+ tax)?)",
-                lines[pos],
-                re.I,
-            )
+        if section:
+            price = _program_price(lines, i, pos, title)
             for row in section:
-                row["price"] = " · ".join(f"{price} / {label}" for label, price in fees)
+                row["price"] = price
         out.extend(section)
     return out
 
@@ -132,6 +165,7 @@ def rated_clinic_slots(page: Page, venue: str, start: date) -> list[dict[str, st
             elif batch and (price := re.fullmatch(r"(\$\d+(?:\.\d{2})?) Drop[- ]In", line, re.I)):
                 for item in batch:
                     item["price"] = price[1]
+                    item["fee_basis"] = "class"
                 batch.clear()
             else:
                 break
@@ -200,6 +234,34 @@ def operator_slots(page: Page, city: str, start: date) -> list[dict[str, str]]:
                 basis="weekly",
             )
         )
+    if len(rows) == 1:
+        # A single-program page can disagree with its own time table. Keep
+        # one weekly lead, not two invented sessions, and expose both times.
+        row = rows[0]
+        weekday = WEEKDAYS[date.fromisoformat(row["date"]).weekday()]
+        prose = re.search(
+            rf"\b{weekday}(?: nights?| evenings?| mornings?)? from "
+            rf"({CLOCK}(?:\s*[ap]m?)?) to ({CLOCK}\s*[ap]m?)\b",
+            page.text,
+            re.I,
+        )
+        other = local_interval(f"{prose[1]}-{prose[2]}") if prose else None
+        if other and other != (row["start"], row["end"]):
+            row["alternate_start"], row["alternate_end"] = other
+        site = urlsplit(page.url)
+        brand = page.title.rpartition(" | ")[2].strip()
+        if (
+            re.fullmatch(r"[A-Za-z0-9 ]{3,60}", brand)
+            and brand.replace(" ", "").lower()
+            == (site.hostname or "").removeprefix("www.").split(".")[0]
+        ):
+            row["venue"] = brand
+        for link in page.link_details:
+            if link.url == f"https://{site.netloc}/contact" and re.fullmatch(
+                r"Reserve a Spot in a Clinic|Sign Up for Adult Clinic", link.title, re.I
+            ):
+                row["contact_url"] = link.url
+                break
     return rows
 
 
